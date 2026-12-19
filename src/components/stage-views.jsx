@@ -52,26 +52,82 @@ function getStepMeta(id) {
 }
 
 /**
- * Clean framed stage photograph banner for landscape images (2, 3, 5, 6).
+ * Chamfered Mountaineering Expedition Plate — replaces flat rectangles with
+ * ridge-cut corners, a delicate mountain skyline crest, and faint contour watermark lines.
  */
-function StageBannerPhoto({ step, aspectClass = "aspect-[16/7] sm:aspect-[21/8]" }) {
-  if (!step?.image) return null;
+function ExpeditionPlate({ maxWidthClass, children }) {
   return (
-    <div className={`relative w-full ${aspectClass} overflow-hidden border border-[var(--rule-alpine-strong)] mb-5 bg-[var(--alpine-deep)]`}>
-      <Image
-        src={step.image}
-        alt={step.imageAlt}
-        fill
-        sizes="(max-width: 768px) 92vw, 900px"
-        style={{ objectPosition: step.imagePosition }}
-        className="object-cover"
-      />
+    <div className={`relative w-full mx-auto ${maxWidthClass}`}>
+      {/* Delicate alpine ridge crest crowning the plate */}
+      <div
+        aria-hidden="true"
+        className="flex justify-center -mb-[1px] pointer-events-none select-none"
+      >
+        <svg viewBox="0 0 220 22" className="w-[180px] sm:w-[220px] h-[20px] block" fill="none">
+          <path
+            d="M0 21 L42 21 L64 12 L84 17 L110 3 L136 16 L158 10 L180 21 L220 21"
+            fill="rgba(31, 22, 62, 0.82)"
+            stroke="rgba(255, 224, 148, 0.65)"
+            strokeWidth="1"
+          />
+          <circle cx="110" cy="3" r="2.1" fill="#ffbe5c" />
+        </svg>
+      </div>
+
+      {/* Outer chamfered gradient hairline frame */}
+      <div className="plate-frame">
+        <div className="plate-inner p-5 sm:p-7 max-h-[72dvh] overflow-y-auto alpine-scroll">
+          {/* Faint topographic contour watermark tucked in bottom-right corner */}
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 220 140"
+            fill="none"
+            className="pointer-events-none select-none absolute -bottom-3 -right-3 w-[200px] h-auto opacity-[0.08]"
+          >
+            <path d="M30 140 C60 95, 110 85, 155 100 C180 108, 200 120, 220 112" stroke="#ffe094" strokeWidth="1" />
+            <path d="M65 140 C85 110, 125 102, 162 114 C184 121, 202 128, 220 124" stroke="#f08da8" strokeWidth="0.9" />
+            <path d="M98 140 C112 122, 140 118, 170 126 C188 131, 204 136, 220 133" stroke="#fff8f2" strokeWidth="0.8" />
+          </svg>
+
+          <div className="relative z-10">{children}</div>
+        </div>
+      </div>
     </div>
   );
 }
 
-const panelShell =
-  "w-full mx-auto bg-[var(--panel-bg)] backdrop-blur-md border border-[var(--rule-alpine)] p-5 sm:p-7 max-h-[74dvh] overflow-y-auto alpine-scroll shadow-[0_24px_70px_rgba(14,10,32,0.52)]";
+/**
+ * Chamfered mountain field-plate photo frame.
+ */
+function PlatePhoto({ step, wrapperClass, sizes }) {
+  if (!step?.image) return null;
+  return (
+    <div className={`plate-photo-frame shrink-0 ${wrapperClass}`}>
+      <div className="plate-photo relative w-full h-full overflow-hidden bg-[var(--alpine-deep)]">
+        <Image
+          src={step.image}
+          alt={step.imageAlt}
+          fill
+          sizes={sizes}
+          style={{ objectPosition: step.imagePosition }}
+          className="object-cover"
+        />
+      </div>
+    </div>
+  );
+}
+
+function StageBannerPhoto({ step, aspectClass = "aspect-[16/7] sm:aspect-[22/8]" }) {
+  return (
+    <div className="mb-5">
+      <PlatePhoto
+        step={step}
+        wrapperClass={`w-full ${aspectClass}`}
+        sizes="(max-width: 768px) 92vw, 760px"
+      />
+    </div>
+  );
+}
 
 export function StageContent({ stepId, onNext, onJumpTo }) {
   if (stepId === "base") return <BaseStage onNext={onNext} />;
@@ -85,14 +141,14 @@ export function StageContent({ stepId, onNext, onJumpTo }) {
 }
 
 /* -------------------------------------------------------------
-   01 · BASE CAMP — Photo 1 + Name + Begin Ascent + View Resume
+   01 · BASE CAMP — Enlarged Photo 1 + Name + Begin Ascent + View Resume
    ------------------------------------------------------------- */
 function BaseStage({ onNext }) {
   const step = getStepMeta("base");
   return (
     <div className="max-w-4xl mx-auto flex flex-col sm:flex-row items-center justify-center gap-8 sm:gap-12 px-2 text-center sm:text-left">
-      <div className="relative w-[198px] sm:w-[238px] md:w-[265px] lg:w-[285px] aspect-[3/4] shrink-0 border border-[var(--rule-alpine-strong)] bg-[var(--alpine-deep)] p-2 shadow-[0_24px_60px_rgba(14,10,32,0.58)]">
-        <div className="relative w-full h-full overflow-hidden">
+      <div className="plate-photo-frame w-[198px] sm:w-[238px] md:w-[265px] lg:w-[285px] aspect-[3/4] shrink-0 shadow-[0_24px_60px_rgba(14,10,32,0.58)]">
+        <div className="plate-photo relative w-full h-full overflow-hidden bg-[var(--alpine-deep)]">
           <Image
             src={step.image}
             alt={step.imageAlt}
@@ -114,7 +170,7 @@ function BaseStage({ onNext }) {
           <button
             type="button"
             onClick={onNext}
-            className="group inline-flex items-center gap-3 px-6 py-3.5 bg-[var(--summit-amber)] text-[var(--alpine-void)] font-mono text-[11.5px] font-medium uppercase tracking-[0.14em] hover:bg-[var(--summit-amber-soft)] transition-colors cursor-pointer"
+            className="chamfer-btn group inline-flex items-center gap-3 px-6 py-3.5 bg-[var(--summit-amber)] text-[var(--alpine-void)] font-mono text-[11.5px] font-medium uppercase tracking-[0.14em] hover:bg-[var(--summit-amber-soft)] transition-colors cursor-pointer"
           >
             <span>Begin the Ascent</span>
             <span
@@ -127,14 +183,14 @@ function BaseStage({ onNext }) {
 
           <Link
             href="/resume"
-            className="inline-flex items-center gap-2 px-5 py-3.5 border border-[var(--rule-alpine-strong)] bg-[rgba(26,20,50,0.48)] backdrop-blur-sm text-[var(--alpine-snow)] font-mono text-[11.5px] uppercase tracking-[0.14em] hover:border-[var(--alpine-snow)] hover:bg-[rgba(26,20,50,0.78)] transition-colors"
+            className="chamfer-btn inline-flex items-center gap-2 px-5 py-3.5 border border-[var(--rule-alpine-strong)] bg-[rgba(26,20,50,0.52)] backdrop-blur-sm text-[var(--alpine-snow)] font-mono text-[11.5px] uppercase tracking-[0.14em] hover:border-[var(--alpine-snow)] hover:bg-[rgba(26,20,50,0.8)] transition-colors"
           >
             <span>View Resume</span>
             <ArrowUpRight />
           </Link>
         </div>
 
-        <p className="mt-5 font-mono text-[10.5px] uppercase tracking-[0.2em] text-[var(--alpine-snow)]/80 drop-shadow-[0_2px_10px_rgba(14,10,32,0.65)]">
+        <p className="mt-5 font-mono text-[10.5px] uppercase tracking-[0.2em] text-[var(--alpine-snow)]/82 drop-shadow-[0_2px_10px_rgba(14,10,32,0.65)]">
           Scroll up to ascend ↑
         </p>
       </div>
@@ -143,24 +199,19 @@ function BaseStage({ onNext }) {
 }
 
 /* -------------------------------------------------------------
-   02 · CAMP I — Experience (Mastercard) + mc1.jpeg portrait split
+   02 · CAMP I — Experience (Mastercard) + mc1.jpeg
    ------------------------------------------------------------- */
 function ExperienceStage() {
   const step = getStepMeta("experience");
   const job = experience[0];
   return (
-    <div className={`${panelShell} max-w-[880px]`}>
+    <ExpeditionPlate maxWidthClass="max-w-[880px]">
       <div className="flex flex-col md:flex-row gap-6 md:gap-7 items-stretch">
-        <div className="relative w-full max-w-[245px] mx-auto md:mx-0 md:w-[245px] aspect-[3/4] shrink-0 overflow-hidden border border-[var(--rule-alpine-strong)] bg-[var(--alpine-deep)]">
-          <Image
-            src={step.image}
-            alt={step.imageAlt}
-            fill
-            sizes="(max-width: 768px) 245px, 245px"
-            style={{ objectPosition: step.imagePosition }}
-            className="object-cover"
-          />
-        </div>
+        <PlatePhoto
+          step={step}
+          wrapperClass="w-full max-w-[245px] mx-auto md:mx-0 md:w-[245px] aspect-[3/4]"
+          sizes="(max-width: 768px) 245px, 245px"
+        />
 
         <div className="flex-1 min-w-0 flex flex-col justify-between">
           <div>
@@ -209,7 +260,7 @@ function ExperienceStage() {
           )}
         </div>
       </div>
-    </div>
+    </ExpeditionPlate>
   );
 }
 
@@ -220,18 +271,13 @@ function SnapRoomStage() {
   const step = getStepMeta("snaproom");
   const project = featuredProjects[0];
   return (
-    <div className={`${panelShell} max-w-[880px]`}>
+    <ExpeditionPlate maxWidthClass="max-w-[880px]">
       <div className="flex flex-col md:flex-row gap-6 md:gap-7 items-stretch">
-        <div className="relative w-full md:w-[300px] aspect-[4/3] md:aspect-auto md:min-h-[260px] shrink-0 overflow-hidden border border-[var(--rule-alpine-strong)] bg-[var(--alpine-deep)]">
-          <Image
-            src={step.image}
-            alt={step.imageAlt}
-            fill
-            sizes="(max-width: 768px) 92vw, 300px"
-            style={{ objectPosition: step.imagePosition }}
-            className="object-cover"
-          />
-        </div>
+        <PlatePhoto
+          step={step}
+          wrapperClass="w-full md:w-[300px] aspect-[4/3] md:aspect-auto md:min-h-[260px]"
+          sizes="(max-width: 768px) 92vw, 300px"
+        />
 
         <article className="flex-1 flex flex-col justify-between min-w-0">
           <div>
@@ -244,7 +290,7 @@ function SnapRoomStage() {
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label={`View ${project.name} on GitHub`}
-                className="inline-flex items-center gap-1.5 px-3 py-1 border border-[var(--rule-alpine-strong)] font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--alpine-snow)] hover:border-[var(--summit-amber)] hover:text-[var(--summit-amber-soft)] transition-colors"
+                className="chamfer-btn inline-flex items-center gap-1.5 px-3 py-1 border border-[var(--rule-alpine-strong)] font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--alpine-snow)] hover:border-[var(--summit-amber)] hover:text-[var(--summit-amber-soft)] transition-colors"
               >
                 <FaGithub className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Code</span>
@@ -266,7 +312,7 @@ function SnapRoomStage() {
                 <li key={idx} className="flex gap-2.5">
                   <span
                     aria-hidden="true"
-                    className="mt-[7px] w-1.5 h-1.5 shrink-0 bg-[var(--summit-amber)]"
+                    className="mt-[7px] w-1.5 h-1.5 shrink-0 rotate-45 bg-[var(--summit-amber)]"
                   />
                   <span>{bullet}</span>
                 </li>
@@ -279,29 +325,24 @@ function SnapRoomStage() {
           </p>
         </article>
       </div>
-    </div>
+    </ExpeditionPlate>
   );
 }
 
 /* -------------------------------------------------------------
-   04 · RIDGE III — Project 02: TripNest + Photo 4 (Portrait Split!)
+   04 · RIDGE III — Project 02: TripNest + Photo 4
    ------------------------------------------------------------- */
 function TripNestStage() {
   const step = getStepMeta("tripnest");
   const project = featuredProjects[1];
   return (
-    <div className={`${panelShell} max-w-[840px]`}>
+    <ExpeditionPlate maxWidthClass="max-w-[840px]">
       <div className="flex flex-col md:flex-row gap-6 md:gap-7 items-stretch">
-        <div className="relative w-full max-w-[245px] mx-auto md:mx-0 md:w-[245px] aspect-[3/4] shrink-0 overflow-hidden border border-[var(--rule-alpine-strong)] bg-[var(--alpine-deep)]">
-          <Image
-            src={step.image}
-            alt={step.imageAlt}
-            fill
-            sizes="(max-width: 768px) 245px, 245px"
-            style={{ objectPosition: step.imagePosition }}
-            className="object-cover"
-          />
-        </div>
+        <PlatePhoto
+          step={step}
+          wrapperClass="w-full max-w-[245px] mx-auto md:mx-0 md:w-[245px] aspect-[3/4]"
+          sizes="(max-width: 768px) 245px, 245px"
+        />
 
         <article className="flex-1 flex flex-col justify-between min-w-0">
           <div>
@@ -314,7 +355,7 @@ function TripNestStage() {
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label={`View ${project.name} on GitHub`}
-                className="inline-flex items-center gap-1.5 px-3 py-1 border border-[var(--rule-alpine-strong)] font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--alpine-snow)] hover:border-[var(--summit-amber)] hover:text-[var(--summit-amber-soft)] transition-colors"
+                className="chamfer-btn inline-flex items-center gap-1.5 px-3 py-1 border border-[var(--rule-alpine-strong)] font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--alpine-snow)] hover:border-[var(--summit-amber)] hover:text-[var(--summit-amber-soft)] transition-colors"
               >
                 <FaGithub className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Code</span>
@@ -336,7 +377,7 @@ function TripNestStage() {
                 <li key={idx} className="flex gap-2.5">
                   <span
                     aria-hidden="true"
-                    className="mt-[7px] w-1.5 h-1.5 shrink-0 bg-[var(--summit-amber)]"
+                    className="mt-[7px] w-1.5 h-1.5 shrink-0 rotate-45 bg-[var(--summit-amber)]"
                   />
                   <span>{bullet}</span>
                 </li>
@@ -349,17 +390,17 @@ function TripNestStage() {
           </p>
         </article>
       </div>
-    </div>
+    </ExpeditionPlate>
   );
 }
 
 /* -------------------------------------------------------------
-   05 · RIDGE IV — All Project Links + Photo 5
+   05 · RIDGE IV — All Project Links + Photo 2
    ------------------------------------------------------------- */
 function ArchiveLinksStage() {
   const step = getStepMeta("archive");
   return (
-    <div className={`${panelShell} max-w-[780px]`}>
+    <ExpeditionPlate maxWidthClass="max-w-[780px]">
       <StageBannerPhoto step={step} aspectClass="aspect-[16/7] sm:aspect-[22/8]" />
 
       <div className="flex items-center justify-between gap-2 pb-3 border-b border-[var(--rule-alpine)]">
@@ -397,19 +438,19 @@ function ArchiveLinksStage() {
           </li>
         ))}
       </ul>
-    </div>
+    </ExpeditionPlate>
   );
 }
 
 /* -------------------------------------------------------------
-   06 · HIGH CAMP — Skills & Credentials + Photo 6 (Sunrise!)
+   06 · HIGH CAMP — Skills & Credentials + Photo 6
    ------------------------------------------------------------- */
 function SkillsStage() {
   const step = getStepMeta("skills");
   const [tab, setTab] = useState("skills");
 
   return (
-    <div className={`${panelShell} max-w-[700px]`}>
+    <ExpeditionPlate maxWidthClass="max-w-[700px]">
       <StageBannerPhoto step={step} aspectClass="aspect-[16/7] sm:aspect-[22/8]" />
 
       <div className="flex items-center justify-between gap-4 pb-3 border-b border-[var(--rule-alpine)]">
@@ -532,17 +573,17 @@ function SkillsStage() {
           </ul>
         </div>
       )}
-    </div>
+    </ExpeditionPlate>
   );
 }
 
 /* -------------------------------------------------------------
-   07 · NORTH RIDGE — Dedicated Competitive Programming & DSA + Photo 8
+   07 · NORTH RIDGE — Competitive Programming & DSA + Photo 8
    ------------------------------------------------------------- */
 function CompetitiveProgrammingStage() {
   const step = getStepMeta("cp");
   return (
-    <div className={`${panelShell} max-w-[760px]`}>
+    <ExpeditionPlate maxWidthClass="max-w-[760px]">
       <StageBannerPhoto step={step} aspectClass="aspect-[16/7] sm:aspect-[22/9]" />
 
       <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--rule-alpine)]">
@@ -582,7 +623,7 @@ function CompetitiveProgrammingStage() {
             target="_blank"
             rel="noopener noreferrer"
             aria-label={platform.ariaLabel}
-            className="group flex flex-col justify-between gap-4 p-4 border border-[var(--rule-alpine-strong)] bg-[rgba(19,14,38,0.48)] hover:border-[var(--summit-amber)] hover:bg-[rgba(19,14,38,0.72)] transition-colors"
+            className="chamfer-btn group flex flex-col justify-between gap-4 p-4 border border-[var(--rule-alpine-strong)] bg-[rgba(19,14,38,0.52)] hover:border-[var(--summit-amber)] hover:bg-[rgba(19,14,38,0.78)] transition-colors"
           >
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3">
@@ -610,19 +651,19 @@ function CompetitiveProgrammingStage() {
           </a>
         ))}
       </div>
-    </div>
+    </ExpeditionPlate>
   );
 }
 
 /* -------------------------------------------------------------
-   08 · THE SUMMIT — Larger Photo 7 + Name & Socials over Sunrise Horizon
+   08 · THE SUMMIT — Enlarged Photo 7 + Name & Socials Facing the Sunrise
    ------------------------------------------------------------- */
 function SummitStage({ onRestart }) {
   const step = getStepMeta("summit");
   return (
     <div className="max-w-4xl mx-auto flex flex-col md:flex-row items-center justify-center gap-8 md:gap-12 px-2 text-center md:text-left">
-      <div className="relative w-[220px] sm:w-[260px] md:w-[285px] lg:w-[310px] aspect-[3/4] shrink-0 border border-[var(--rule-alpine-strong)] bg-[var(--alpine-deep)] p-2 shadow-[0_24px_65px_rgba(14,10,32,0.62)]">
-        <div className="relative w-full h-full overflow-hidden">
+      <div className="plate-photo-frame w-[220px] sm:w-[260px] md:w-[285px] lg:w-[310px] aspect-[3/4] shrink-0 shadow-[0_24px_65px_rgba(14,10,32,0.62)]">
+        <div className="plate-photo relative w-full h-full overflow-hidden bg-[var(--alpine-deep)]">
           <Image
             src={step.image}
             alt={step.imageAlt}
@@ -639,11 +680,11 @@ function SummitStage({ onRestart }) {
           The Summit · Reach Out
         </p>
 
-        <h2 className="font-display text-[clamp(2.85rem,7vw,5rem)] leading-[0.95] tracking-[-0.03em] font-normal text-[var(--alpine-snow)] drop-shadow-[0_6px_32px_rgba(14,10,32,0.68)]">
+        <h2 className="font-display text-[clamp(2.85rem,7vw,5rem)] leading-[0.95] tracking-[-0.03em] font-normal text-black drop-shadow-[0_1px_16px_rgba(255,232,190,0.45)]">
           {profile.name}
         </h2>
 
-        <p className="mt-3 font-mono text-[11px] uppercase tracking-[0.15em] text-[var(--alpine-snow)]/88 drop-shadow-[0_2px_10px_rgba(14,10,32,0.65)]">
+        <p className="mt-3 font-mono text-[11px] uppercase tracking-[0.15em] text-black drop-shadow-[0_1px_12px_rgba(255,232,190,0.45)]">
           {profile.institution} · {profile.location}
         </p>
 
@@ -657,7 +698,7 @@ function SummitStage({ onRestart }) {
                 aria-label={link.ariaLabel}
                 target={isExternal ? "_blank" : undefined}
                 rel={isExternal ? "noopener noreferrer" : undefined}
-                className="group inline-flex items-center gap-2 px-3.5 py-2.5 bg-[rgba(26,20,50,0.66)] backdrop-blur-md border border-[var(--rule-alpine-strong)] text-[var(--alpine-snow)] font-mono text-[11px] uppercase tracking-[0.12em] hover:border-[var(--summit-amber)] hover:text-[var(--summit-amber-soft)] transition-colors"
+                className="chamfer-btn group inline-flex items-center gap-2 px-3.5 py-2.5 bg-[rgba(26,20,50,0.66)] backdrop-blur-md border border-[var(--rule-alpine-strong)] text-[var(--alpine-snow)] font-mono text-[11px] uppercase tracking-[0.12em] hover:border-[var(--summit-amber)] hover:text-[var(--summit-amber-soft)] transition-colors"
               >
                 <SocialGlyph id={link.id} />
                 <span>{link.label}</span>
@@ -671,7 +712,7 @@ function SummitStage({ onRestart }) {
           <a
             href={profile.resume.pdfPath}
             download={profile.resume.downloadFilename}
-            className="inline-flex items-center gap-2 px-4 py-3 bg-[var(--summit-amber)] text-[var(--alpine-void)] font-mono text-[11px] font-medium uppercase tracking-[0.12em] hover:bg-[var(--summit-amber-soft)] transition-colors"
+            className="chamfer-btn inline-flex items-center gap-2 px-4 py-3 bg-[var(--summit-amber)] text-[var(--alpine-void)] font-mono text-[11px] font-medium uppercase tracking-[0.12em] hover:bg-[var(--summit-amber-soft)] transition-colors"
           >
             <span>Download Resume (PDF)</span>
           </a>

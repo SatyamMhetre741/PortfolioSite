@@ -296,7 +296,7 @@ export function AscentExperience() {
               onClick={() => goTo(idx)}
               aria-label={`Travel to ${s.title}`}
               style={{ opacity: 0, pointerEvents: "none", left: 0, top: 0 }}
-              className="group fixed inline-flex items-center gap-1.5 px-2 py-1 bg-[rgba(26,20,50,0.68)] backdrop-blur-sm border border-[var(--rule-alpine-strong)] text-[var(--alpine-snow)] hover:border-[var(--summit-amber)] hover:bg-[rgba(26,20,50,0.9)] transition-colors duration-200 cursor-pointer will-change-transform"
+              className="chamfer-pin group fixed inline-flex items-center gap-1.5 px-3 py-1 bg-[rgba(26,20,50,0.74)] backdrop-blur-sm border border-[var(--rule-alpine-strong)] text-[var(--alpine-snow)] hover:border-[var(--summit-amber)] hover:bg-[rgba(26,20,50,0.92)] transition-colors duration-200 cursor-pointer will-change-transform"
             >
               <span
                 aria-hidden="true"
@@ -336,7 +336,7 @@ export function AscentExperience() {
           <div className="flex items-center gap-3">
             <Link
               href="/resume"
-              className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 border border-[var(--rule-alpine-strong)] bg-[rgba(26,20,50,0.48)] backdrop-blur-sm font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--alpine-snow)] hover:border-[var(--summit-amber)] hover:text-[var(--summit-amber-soft)] transition-colors"
+              className="chamfer-btn hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 border border-[var(--rule-alpine-strong)] bg-[rgba(26,20,50,0.48)] backdrop-blur-sm font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--alpine-snow)] hover:border-[var(--summit-amber)] hover:text-[var(--summit-amber-soft)] transition-colors"
             >
               <span>Resume</span>
               <span aria-hidden="true">↗</span>
@@ -348,7 +348,7 @@ export function AscentExperience() {
               aria-expanded={menuOpen}
               aria-controls="trail-map-drawer"
               aria-label={menuOpen ? "Close trail map" : "Open trail map"}
-              className="inline-flex items-center gap-2 px-3.5 py-2 border border-[var(--rule-alpine-strong)] bg-[rgba(26,20,50,0.52)] backdrop-blur-sm font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--alpine-snow)] hover:border-[var(--alpine-snow)] transition-colors cursor-pointer"
+              className="chamfer-btn inline-flex items-center gap-2 px-3.5 py-2 border border-[var(--rule-alpine-strong)] bg-[rgba(26,20,50,0.52)] backdrop-blur-sm font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--alpine-snow)] hover:border-[var(--alpine-snow)] transition-colors cursor-pointer"
             >
               <span>{menuOpen ? "Close" : "Route"}</span>
               <span className="text-[var(--summit-amber-soft)]" aria-hidden="true">

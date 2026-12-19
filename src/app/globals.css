@@ -11,10 +11,10 @@
   --summit-amber: #ffbe5c;
   --summit-amber-soft: #ffe094;
   --sunrise-pink: #f08da8;
-  --rule-alpine: rgba(255, 244, 248, 0.18);
-  --rule-alpine-strong: rgba(255, 244, 248, 0.34);
-  --panel-bg: rgba(26, 20, 50, 0.62);
-  --panel-bg-strong: rgba(26, 20, 50, 0.8);
+  --rule-alpine: rgba(255, 244, 248, 0.2);
+  --rule-alpine-strong: rgba(255, 244, 248, 0.36);
+  --panel-bg: rgba(22, 16, 46, 0.7);
+  --panel-bg-strong: rgba(22, 16, 46, 0.86);
 }
 
 @theme inline {
@@ -49,6 +49,105 @@ body {
   width: 100vw;
   overflow: hidden;
   position: relative;
+}
+
+/* ----------------------------------------------------------------
+   Mountaineering Expedition Plate Geometry (Non-rectangular!)
+   Crisp ridge-chamfered corners echoing alpine slate & field maps
+   ---------------------------------------------------------------- */
+.plate-frame {
+  position: relative;
+  padding: 1px;
+  background: linear-gradient(
+    145deg,
+    rgba(255, 224, 148, 0.65) 0%,
+    rgba(240, 141, 168, 0.42) 48%,
+    rgba(190, 166, 224, 0.38) 100%
+  );
+  clip-path: polygon(
+    22px 0%,
+    calc(100% - 22px) 0%,
+    100% 22px,
+    100% calc(100% - 22px),
+    calc(100% - 22px) 100%,
+    22px 100%,
+    0% calc(100% - 22px),
+    0% 22px
+  );
+  filter: drop-shadow(0 26px 64px rgba(12, 8, 28, 0.56));
+}
+
+.plate-inner {
+  position: relative;
+  background: linear-gradient(
+    165deg,
+    rgba(31, 22, 62, 0.8) 0%,
+    rgba(20, 15, 42, 0.74) 55%,
+    rgba(28, 19, 52, 0.78) 100%
+  );
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  clip-path: polygon(
+    21px 0%,
+    calc(100% - 21px) 0%,
+    100% 21px,
+    100% calc(100% - 21px),
+    calc(100% - 21px) 100%,
+    21px 100%,
+    0% calc(100% - 21px),
+    0% 21px
+  );
+}
+
+.plate-photo {
+  clip-path: polygon(
+    12px 0%,
+    100% 0%,
+    100% calc(100% - 12px),
+    calc(100% - 12px) 100%,
+    0% 100%,
+    0% 12px
+  );
+}
+
+.plate-photo-frame {
+  padding: 2px;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 224, 148, 0.55) 0%,
+    rgba(240, 141, 168, 0.32) 55%,
+    rgba(190, 166, 224, 0.28) 100%
+  );
+  clip-path: polygon(
+    13px 0%,
+    100% 0%,
+    100% calc(100% - 13px),
+    calc(100% - 13px) 100%,
+    0% 100%,
+    0% 13px
+  );
+}
+
+.chamfer-btn {
+  clip-path: polygon(
+    8px 0%,
+    100% 0%,
+    100% calc(100% - 8px),
+    calc(100% - 8px) 100%,
+    0% 100%,
+    0% 8px
+  );
+}
+
+.chamfer-pin {
+  clip-path: polygon(
+    6px 0%,
+    calc(100% - 6px) 0%,
+    100% 50%,
+    calc(100% - 6px) 100%,
+    6px 100%,
+    0% 50%
+  );
 }
 
 .alpine-scroll {
