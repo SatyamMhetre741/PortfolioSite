@@ -256,23 +256,40 @@ export function MountainScene({ activeStep = 0, onProjectWaypoints }) {
     });
     const summitPos = waypointPositions[waypointPositions.length - 1];
 
-    // Smooth ~166° spiral trail hugged tightly to rough terrain
+    // Smooth organic trail hugged tightly to the terrain (centripetal prevents overshoot loops/spikes!)
     const horizontalSpline = new THREE.CatmullRomCurve3(
       waypointPositions.map((p) => new THREE.Vector3(p.x, 0, p.z)),
       false,
-      "catmullrom",
+      "centripetal",
       0.5
     );
 
     const TRAIL_SAMPLES = 220;
-    const trailPoints = [];
+    const rawTrailY = [];
+    const trailXZ = [];
     for (let i = 0; i <= TRAIL_SAMPLES; i++) {
       const t = i / TRAIL_SAMPLES;
       const p = horizontalSpline.getPoint(t);
-      const y = getTerrainHeight(p.x, p.z) + 0.6;
-      trailPoints.push(new THREE.Vector3(p.x, y, p.z));
+      trailXZ.push(p);
+      // Taper offset down near summit so the path never floats up into the sky!
+      const summitTaper = 1.0 - THREE.MathUtils.smoothstep(t, 0.9, 1.0) * 0.72;
+      rawTrailY.push(getTerrainHeight(p.x, p.z) + 0.34 * summitTaper);
     }
-    const trailCurve = new THREE.CatmullRomCurve3(trailPoints);
+
+    // Gentle moving-average vertical smoothing to eliminate jagged vertical V spikes
+    const trailPoints = trailXZ.map((p, i) => {
+      let sum = 0;
+      let count = 0;
+      for (let k = -3; k <= 3; k++) {
+        const idx = Math.max(0, Math.min(TRAIL_SAMPLES, i + k));
+        sum += rawTrailY[idx];
+        count++;
+      }
+      const avgY = sum / count;
+      const safeY = Math.max(rawTrailY[i] - 0.12, avgY);
+      return new THREE.Vector3(p.x, safeY, p.z);
+    });
+    const trailCurve = new THREE.CatmullRomCurve3(trailPoints, false, "centripetal", 0.5);
 
     const arcSamples = 480;
     const arcPoints = [];
@@ -546,13 +563,14 @@ export function MountainScene({ activeStep = 0, onProjectWaypoints }) {
     scene.add(new THREE.Mesh(terrainGeo, terrainMat));
 
     // ------------------------------------------------------------
-    // 4. EXPEDITION TRAIL LINE (~166° Spiral Wrapping Around the Mountain!)
+    // 4. EXPEDITION TRAIL LINE (Sleek, grounded, fades softly at the summit)
     // ------------------------------------------------------------
-    const trailGeo = new THREE.TubeGeometry(trailCurve, 280, 0.3, 8, false);
+    const trailGeo = new THREE.TubeGeometry(trailCurve, 300, 0.17, 8, false);
     const trailMat = new THREE.ShaderMaterial({
       uniforms: {
         uTrailProgress: { value: waypointU[stepRef.current] },
         uTime: atmosUniforms.uTime,
+        uSummitFade: { value: stepRef.current === waypointPositions.length - 1 ? 0.22 : 1.0 },
       },
       transparent: true,
       depthWrite: false,
@@ -566,6 +584,7 @@ export function MountainScene({ activeStep = 0, onProjectWaypoints }) {
       fragmentShader: `
         uniform float uTrailProgress;
         uniform float uTime;
+        uniform float uSummitFade;
         varying vec2 vUv;
 
         void main() {
@@ -573,14 +592,17 @@ export function MountainScene({ activeStep = 0, onProjectWaypoints }) {
           float climbed = 1.0 - smoothstep(uTrailProgress - 0.012, uTrailProgress + 0.012, t);
           float flow = 0.88 + 0.12 * sin(t * 78.0 - uTime * 2.8);
 
-          vec3 climbedCol = vec3(1.0, 0.72, 0.28) * (1.3 * flow);
+          // Softly taper off opacity at the very start and summit tip (no blunt floating tube cap!)
+          float endFade = smoothstep(0.0, 0.018, t) * (1.0 - smoothstep(0.93, 0.995, t));
+
+          vec3 climbedCol = vec3(1.0, 0.72, 0.28) * (1.28 * flow);
           float dash = step(0.42, fract(t * 68.0));
           vec3 aheadCol = vec3(0.95, 0.56, 0.78);
 
           vec3 col = mix(aheadCol, climbedCol, climbed);
-          float alpha = mix(dash * 0.72, 0.96, climbed);
+          float alpha = mix(dash * 0.72, 0.92, climbed) * endFade * uSummitFade;
 
-          if (alpha < 0.05) discard;
+          if (alpha < 0.04) discard;
           gl_FragColor = vec4(col, alpha);
         }
       `,
@@ -823,6 +845,8 @@ export function MountainScene({ activeStep = 0, onProjectWaypoints }) {
     const topEnd = new THREE.Color("#3c2f6e");
 
     let curveU = waypointU[stepRef.current];
+    let smoothTravel = 0;
+    let smoothFov = 50;
     let lastTime = performance.now();
     let rafId = 0;
 
@@ -839,11 +863,13 @@ export function MountainScene({ activeStep = 0, onProjectWaypoints }) {
       dist: 0,
     }));
 
-    // True radial-orbit spiral camera: stays cleanly outside the curved mountain face at all 166°!
-    const computeTrailPose = (u, outCam, outLook) => {
+    // Dynamic zoom: pulls back & lifts while travelling the path, swoops closer onto checkpoints 1..6,
+    // and preserves exact framing/zoom at the Summit (and Base Camp opening vista).
+    const computeTrailPose = (u, travelAmt, outCam, outLook) => {
       const isNarrow = container.clientWidth < 768;
       const clampedU = Math.max(0.0, Math.min(1.0, u));
-      const backDelta = THREE.MathUtils.lerp(0.11, 0.08, clampedU);
+      const backDelta =
+        THREE.MathUtils.lerp(0.08, 0.055, clampedU) + travelAmt * 0.045;
       const camU = Math.max(0.0, clampedU - backDelta);
 
       const baseCam = trailCurve.getPointAt(camU);
@@ -855,28 +881,35 @@ export function MountainScene({ activeStep = 0, onProjectWaypoints }) {
       outRadial.normalize();
 
       if (clampedU < 0.025) {
-        // Grand SW Base Camp vista showcasing the razor-sharp snowy Himalayan peak & sweeping spiral trail
+        // Grand SW Base Camp vista showcasing the mountain peak & sweeping trail
         const push = isNarrow ? 18 : 0;
         outCam.set(-58 - push * 0.6, waypointPositions[0].y + 13.5, 48 + push * 0.7);
         outLook.set(2, summitPos.y * 0.56, -24);
         return;
       }
 
-      // Orbit gracefully OUTSIDE the snowy mountain slope as the trail curves ~166° around!
-      const radialPush = THREE.MathUtils.lerp(isNarrow ? 24 : 16, isNarrow ? 20 : 12, clampedU);
-      const lift = THREE.MathUtils.lerp(isNarrow ? 10.5 : 8.5, 7.2, clampedU);
+      // Settled closer onto each checkpoint; zoomed out gracefully while travelling along the path
+      const settledRadial = THREE.MathUtils.lerp(
+        isNarrow ? 17 : 10.5,
+        isNarrow ? 14 : 8.0,
+        clampedU
+      );
+      const settledLift = THREE.MathUtils.lerp(isNarrow ? 8.2 : 6.4, 5.5, clampedU);
+      const radialPush = settledRadial + travelAmt * 12.5;
+      const lift = settledLift + travelAmt * 5.8;
+
       outCam.set(
         baseCam.x + outRadial.x * radialPush,
         baseCam.y + lift,
         baseCam.z + outRadial.z * radialPush
       );
 
-      // Aim smoothly across the approaching trail toward the soaring Himalayan spire
+      // Aim smoothly across the approaching checkpoint toward the ridge/summit ahead
       const summitPull = THREE.MathUtils.smoothstep(clampedU, 0.08, 0.94);
-      outLook.lerpVectors(wpPt, summitPos, 0.36 + summitPull * 0.48);
-      outLook.y = THREE.MathUtils.lerp(wpPt.y + 4.5, summitPos.y - 2.0, summitPull);
+      outLook.lerpVectors(wpPt, summitPos, 0.28 + summitPull * 0.52);
+      outLook.y = THREE.MathUtils.lerp(wpPt.y + 3.6, summitPos.y - 2.0, summitPull);
 
-      // Final Summit panorama: positioned SOUTH-WEST of crest looking NNE DIRECTLY INTO THE SUNRISE! (dot ≈ 0.95+)
+      // Final Summit panorama: keep exact existing zoom/framing facing straight into the sunrise
       if (clampedU > 0.9) {
         const sFactor = THREE.MathUtils.smoothstep(clampedU, 0.9, 1.0);
         const sDist = isNarrow ? 34 : 28;
@@ -901,7 +934,7 @@ export function MountainScene({ activeStep = 0, onProjectWaypoints }) {
       }
     };
 
-    computeTrailPose(curveU, smoothCamPos, smoothLookAt);
+    computeTrailPose(curveU, 0, smoothCamPos, smoothLookAt);
     camera.position.copy(smoothCamPos);
     camera.lookAt(smoothLookAt);
 
@@ -918,8 +951,19 @@ export function MountainScene({ activeStep = 0, onProjectWaypoints }) {
       const followSpeed = prefersReduced ? 1.0 : Math.min(1.0, dt * 1.75);
       curveU += (goalU - curveU) * followSpeed;
 
+      // Measure how actively we're travelling between checkpoints (0 settled -> 1 mid-transit)
+      const isSummit = step === waypointPositions.length - 1;
+      const rawTravel = prefersReduced
+        ? 0
+        : Math.min(1.0, Math.abs(goalU - curveU) / 0.09);
+      smoothTravel += (rawTravel - smoothTravel) * Math.min(1.0, dt * 4.5);
+
       atmosUniforms.uProgress.value = curveU;
       trailMat.uniforms.uTrailProgress.value = Math.max(0.02, curveU);
+      // Softly fade the trail down once standing on the summit overlook so nothing pokes behind the text
+      const targetSummitFade = isSummit ? 0.22 : 1.0;
+      trailMat.uniforms.uSummitFade.value +=
+        (targetSummitFade - trailMat.uniforms.uSummitFade.value) * Math.min(1.0, dt * 3.5);
 
       atmosUniforms.uFogColor.value.lerpColors(fogStart, fogEnd, curveU);
       atmosUniforms.uSkyPink.value.lerpColors(pinkStart, pinkEnd, curveU);
@@ -929,13 +973,22 @@ export function MountainScene({ activeStep = 0, onProjectWaypoints }) {
       pointer.x += (pointer.tx - pointer.x) * Math.min(1, dt * 3.0);
       pointer.y += (pointer.ty - pointer.y) * Math.min(1, dt * 3.0);
 
-      computeTrailPose(curveU, desiredCamPos, desiredLookAt);
+      computeTrailPose(curveU, smoothTravel, desiredCamPos, desiredLookAt);
       desiredCamPos.x += pointer.x * 1.6;
       desiredCamPos.y -= pointer.y * 0.65;
 
       const camSmooth = prefersReduced ? 1.0 : Math.min(1.0, dt * 3.2);
       smoothCamPos.lerp(desiredCamPos, camSmooth);
       smoothLookAt.lerp(desiredLookAt, camSmooth);
+
+      // Subtle dynamic FOV: wider while travelling path, slightly tighter on checkpoints 1..6, unchanged (50°) on Base & Summit
+      const settledFov = step === 0 || isSummit ? 50.0 : 45.5;
+      const targetFov = THREE.MathUtils.lerp(settledFov, 56.5, smoothTravel);
+      if (Math.abs(targetFov - smoothFov) > 0.02) {
+        smoothFov += (targetFov - smoothFov) * Math.min(1.0, dt * 3.8);
+        camera.fov = smoothFov;
+        camera.updateProjectionMatrix();
+      }
 
       camera.position.copy(smoothCamPos);
       camera.lookAt(smoothLookAt);

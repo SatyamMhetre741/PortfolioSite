@@ -676,8 +676,8 @@ function SummitStage({ onRestart }) {
       </div>
 
       <div className="min-w-0">
-        <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-[var(--summit-amber-soft)] mb-3">
-          The Summit · Reach Out
+        <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-black mb-3">
+          The Summit
         </p>
 
         <h2 className="font-display text-[clamp(2.85rem,7vw,5rem)] leading-[0.95] tracking-[-0.03em] font-normal text-black drop-shadow-[0_1px_16px_rgba(255,232,190,0.45)]">

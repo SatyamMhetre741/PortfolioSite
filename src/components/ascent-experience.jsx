@@ -7,6 +7,7 @@ import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { ascentSteps, profile } from "@/data/portfolio";
 import { RidgeMark } from "./ridge-mark";
 import { StageContent } from "./stage-views";
+import { BackgroundAudio } from "./background-audio";
 
 const MountainScene = dynamic(
   () => import("./mountain-scene").then((m) => m.MountainScene),
@@ -300,9 +301,8 @@ export function AscentExperience() {
             >
               <span
                 aria-hidden="true"
-                className={`w-2 h-2 rounded-full shrink-0 ${
-                  idx < step ? "bg-[var(--summit-amber)]" : "bg-[var(--alpine-mist)]"
-                } group-hover:bg-[var(--summit-amber-soft)]`}
+                className={`w-2 h-2 rounded-full shrink-0 ${idx < step ? "bg-[var(--summit-amber)]" : "bg-[var(--alpine-mist)]"
+                  } group-hover:bg-[var(--summit-amber-soft)]`}
               />
               <span className="font-mono text-[9.5px] tracking-[0.12em] text-[var(--summit-amber-soft)]">
                 {s.code}
@@ -333,29 +333,31 @@ export function AscentExperience() {
             </span>
           </button>
 
-          <div className="flex items-center gap-3">
-            <Link
-              href="/resume"
-              className="chamfer-btn hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 border border-[var(--rule-alpine-strong)] bg-[rgba(26,20,50,0.48)] backdrop-blur-sm font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--alpine-snow)] hover:border-[var(--summit-amber)] hover:text-[var(--summit-amber-soft)] transition-colors"
-            >
-              <span>Resume</span>
-              <span aria-hidden="true">↗</span>
-            </Link>
+            <div className="flex items-center gap-2.5 sm:gap-3">
+              <BackgroundAudio src="/song.mp3?v=2" volume={0.45} />
 
-            <button
-              type="button"
-              onClick={() => setMenuOpen((v) => !v)}
-              aria-expanded={menuOpen}
-              aria-controls="trail-map-drawer"
-              aria-label={menuOpen ? "Close trail map" : "Open trail map"}
-              className="chamfer-btn inline-flex items-center gap-2 px-3.5 py-2 border border-[var(--rule-alpine-strong)] bg-[rgba(26,20,50,0.52)] backdrop-blur-sm font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--alpine-snow)] hover:border-[var(--alpine-snow)] transition-colors cursor-pointer"
-            >
-              <span>{menuOpen ? "Close" : "Route"}</span>
-              <span className="text-[var(--summit-amber-soft)]" aria-hidden="true">
-                {menuOpen ? "×" : current.code}
-              </span>
-            </button>
-          </div>
+              <Link
+                href="/resume"
+                className="chamfer-btn hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 border border-[var(--rule-alpine-strong)] bg-[rgba(26,20,50,0.48)] backdrop-blur-sm font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--alpine-snow)] hover:border-[var(--summit-amber)] hover:text-[var(--summit-amber-soft)] transition-colors"
+              >
+                <span>Resume</span>
+                <span aria-hidden="true">↗</span>
+              </Link>
+
+              <button
+                type="button"
+                onClick={() => setMenuOpen((v) => !v)}
+                aria-expanded={menuOpen}
+                aria-controls="trail-map-drawer"
+                aria-label={menuOpen ? "Close trail map" : "Open trail map"}
+                className="chamfer-btn inline-flex items-center gap-2 px-3.5 py-2 border border-[var(--rule-alpine-strong)] bg-[rgba(26,20,50,0.52)] backdrop-blur-sm font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--alpine-snow)] hover:border-[var(--alpine-snow)] transition-colors cursor-pointer"
+              >
+                <span>{menuOpen ? "Close" : "Route"}</span>
+                <span className="text-[var(--summit-amber-soft)]" aria-hidden="true">
+                  {menuOpen ? "×" : current.code}
+                </span>
+              </button>
+            </div>
         </header>
 
         {/* Minimal Quick-Jump Trail Map Overlay */}
@@ -381,11 +383,10 @@ export function AscentExperience() {
                       <button
                         type="button"
                         onClick={() => goTo(idx)}
-                        className={`w-full flex items-center justify-between py-2.5 text-left transition-colors cursor-pointer ${
-                          active
+                        className={`w-full flex items-center justify-between py-2.5 text-left transition-colors cursor-pointer ${active
                             ? "text-[var(--summit-amber-soft)]"
                             : "text-[var(--alpine-snow)]/85 hover:text-[var(--alpine-snow)]"
-                        }`}
+                          }`}
                       >
                         <span className="inline-flex items-center gap-3">
                           <span className="font-mono text-[10.5px] opacity-70">{s.code}</span>
@@ -444,23 +445,21 @@ export function AscentExperience() {
                 className="group relative flex items-center gap-3 cursor-pointer"
               >
                 <span
-                  className={`font-mono text-[9.5px] uppercase tracking-[0.14em] transition-all duration-200 drop-shadow-[0_1px_6px_rgba(4,9,24,0.8)] ${
-                    active
+                  className={`font-mono text-[9.5px] uppercase tracking-[0.14em] transition-all duration-200 drop-shadow-[0_1px_6px_rgba(4,9,24,0.8)] ${active
                       ? "text-[var(--summit-amber-soft)] opacity-100 translate-x-0"
                       : "text-[var(--alpine-snow)]/85 opacity-0 translate-x-1 group-hover:opacity-100 group-hover:translate-x-0"
-                  }`}
+                    }`}
                 >
                   {s.label}
                 </span>
                 <span
                   aria-hidden="true"
-                  className={`relative z-10 w-[10px] h-[10px] rounded-full border transition-all duration-300 ${
-                    active
+                  className={`relative z-10 w-[10px] h-[10px] rounded-full border transition-all duration-300 ${active
                       ? "bg-[var(--summit-amber)] border-[var(--summit-amber)] scale-125"
                       : climbed
                         ? "bg-[var(--summit-amber)]/80 border-[var(--summit-amber)]"
                         : "bg-[var(--alpine-void)]/85 border-[var(--alpine-snow)]/55 group-hover:border-[var(--summit-amber)]"
-                  }`}
+                    }`}
                 />
               </button>
             );
