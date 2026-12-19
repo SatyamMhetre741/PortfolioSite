@@ -1,36 +1,45 @@
-import { Geist, Geist_Mono } from "next/font/google";
+import { Newsreader, IBM_Plex_Sans, IBM_Plex_Mono } from "next/font/google";
 import "./globals.css";
-import LenisProvider from "./components/lenis-provider"
-import ScrollGlow from "./components/scroll-glow"
-import SiteFooter from "./components/site-footer"
+import { profile } from "@/data/portfolio";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const newsreader = Newsreader({
   subsets: ["latin"],
+  style: ["normal", "italic"],
+  variable: "--font-newsreader",
+  display: "swap",
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const plexSans = IBM_Plex_Sans({
   subsets: ["latin"],
+  variable: "--font-plex-sans",
+  display: "swap",
+});
+
+const plexMono = IBM_Plex_Mono({
+  subsets: ["latin"],
+  weight: ["400", "500"],
+  variable: "--font-plex-mono",
+  display: "swap",
 });
 
 export const metadata = {
-  title: "satyam's portfolio",
-  description: "satyam's portfolio website",
+  title: `${profile.name} — The Ascent | Software Engineer`,
+  description:
+    "Interactive 3D mountain portfolio of Satyam Mhetre — Backend Engineering, Cloud Systems, and Applied AI. Software Development Intern at Mastercard and B.Tech IT student at VIT Pune.",
+  authors: [{ name: profile.name }],
 };
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en">
-      <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased`}
-      >
-        <LenisProvider>
-          {children}
-        </LenisProvider>
-        <ScrollGlow color="#03b3c3" />
-        <SiteFooter />
-
+    <html
+      lang="en"
+      className={`${newsreader.variable} ${plexSans.variable} ${plexMono.variable}`}
+    >
+      <body className="font-sans bg-[var(--alpine-void)] text-[var(--alpine-snow)] antialiased">
+        <a href="#stage-content" className="skip-link">
+          Skip to content
+        </a>
+        {children}
       </body>
     </html>
   );
