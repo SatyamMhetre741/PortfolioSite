@@ -23,13 +23,86 @@ export const profile = {
 };
 
 export const ascentSteps = [
-  { id: "base", code: "01", label: "Base", title: "Base Camp" },
-  { id: "experience", code: "02", label: "Experience", title: "Camp I · Experience" },
-  { id: "projects", code: "03", label: "Projects", title: "Ridge II · Projects" },
-  { id: "research", code: "04", label: "Research", title: "Ridge III · Published Paper" },
-  { id: "archive", code: "05", label: "All Links", title: "Ridge IV · Project Archive" },
-  { id: "skills", code: "06", label: "Skills", title: "High Camp · Terrain" },
-  { id: "summit", code: "07", label: "Summit", title: "The Summit" },
+  {
+    id: "base",
+    code: "01",
+    label: "Base",
+    title: "Base Camp",
+    image: "/my_pics/1.jpeg",
+    imageAlt: "Satyam Mhetre on a sunlit forest trail wearing a beanie and sunglasses",
+    imagePosition: "50% 28%",
+    imageOrientation: "portrait",
+  },
+  {
+    id: "experience",
+    code: "02",
+    label: "Experience",
+    title: "Camp I · Experience",
+    image: "/my_pics/mc1.jpeg",
+    imageAlt: "Satyam Mhetre standing outside the Mastercard office in Pune",
+    imagePosition: "50% 50%",
+    imageOrientation: "portrait",
+  },
+  {
+    id: "snaproom",
+    code: "03",
+    label: "SnapRoom",
+    title: "Ridge II · SnapRoom",
+    image: "/my_pics/3.jpeg",
+    imageAlt: "Satyam Mhetre resting at mountain base camp beside tents and a mountain dog",
+    imagePosition: "46% 48%",
+    imageOrientation: "landscape-tall",
+  },
+  {
+    id: "tripnest",
+    code: "04",
+    label: "TripNest",
+    title: "Ridge III · TripNest",
+    image: "/my_pics/4.jpeg",
+    imageAlt: "Satyam Mhetre standing at Juda-Ka-Tal mountain camp with backpack and trekking pole",
+    imagePosition: "50% 22%",
+    imageOrientation: "portrait",
+  },
+  {
+    id: "archive",
+    code: "05",
+    label: "All Links",
+    title: "Ridge IV · Project Archive",
+    image: "/my_pics/2.jpeg",
+    imageAlt: "Satyam Mhetre hiking through sunlit pine trees with a trekking pole",
+    imagePosition: "32% 22%",
+    imageOrientation: "landscape",
+  },
+  {
+    id: "skills",
+    code: "06",
+    label: "Skills",
+    title: "High Camp · Terrain",
+    image: "/my_pics/6.jpeg",
+    imageAlt: "Pink, yellow, and purple sunrise stretching across distant mountain silhouettes",
+    imagePosition: "50% 50%",
+    imageOrientation: "landscape",
+  },
+  {
+    id: "cp",
+    code: "07",
+    label: "CP & DSA",
+    title: "North Ridge · CP & DSA",
+    image: "/my_pics/8.jpeg",
+    imageAlt: "Satyam Mhetre wearing a headlamp and jacket against misty mountain peaks",
+    imagePosition: "45% 28%",
+    imageOrientation: "landscape",
+  },
+  {
+    id: "summit",
+    code: "08",
+    label: "Summit",
+    title: "The Summit",
+    image: "/my_pics/7.jpeg",
+    imageAlt: "Satyam Mhetre at high altitude in a hooded jacket overlooking mountain peaks",
+    imagePosition: "50% 58%",
+    imageOrientation: "portrait",
+  },
 ];
 
 export const experience = [
@@ -93,7 +166,8 @@ export const featuredProjects = [
     code: "02",
     name: "TripNest",
     subtitle: "Full-Stack Short-Stay Booking Platform",
-    githubUrl: "https://github.com/SatyamMhetre741/hotelBookingManagement",
+    githubUrl:
+      "https://github.com/SatyamMhetre741/hotelBookingManagement/tree/main/full%20stack%20airbnb",
     summary:
       "Short-stay booking platform with geospatial search, concurrency-safe reservations, and containerized production deployment.",
     stack: [
@@ -116,22 +190,6 @@ export const featuredProjects = [
   },
 ];
 
-export const publications = [
-  {
-    id: "ieee-ecai-2024",
-    venue: "IEEE Xplore · ECAI 2024",
-    year: "2024",
-    title: "Streamlining Healthcare: An Efficient Health Records Management System",
-    conference:
-      "16th International Conference on Electronics, Computers and Artificial Intelligence (ECAI 2024)",
-    summary:
-      "Research paper presenting DrFilEz — a web-based Electronic Health Records (EHR) system built to streamline patient data management for healthcare professionals using HTML5, CSS3, Bootstrap, JavaScript, PHP, and MySQL (via XAMPP).",
-    paperUrl: null, // Owner: add exact IEEE Xplore publication URL when ready.
-    codeUrl: "https://github.com/SatyamMhetre741/DrFilEz",
-    codeLabel: "View DrFilEz Source",
-  },
-];
-
 export const archiveProjects = [
   {
     id: "snaproom-link",
@@ -143,12 +201,13 @@ export const archiveProjects = [
     id: "tripnest-link",
     name: "TripNest",
     category: "Full-Stack / MERN",
-    githubUrl: "https://github.com/SatyamMhetre741/hotelBookingManagement",
+    githubUrl:
+      "https://github.com/SatyamMhetre741/hotelBookingManagement/tree/main/full%20stack%20airbnb",
   },
   {
     id: "drfilez",
     name: "DrFilEz",
-    category: "EHR · IEEE Paper",
+    category: "EHR / Web",
     githubUrl: "https://github.com/SatyamMhetre741/DrFilEz",
   },
   {
@@ -232,13 +291,40 @@ export const skillGroups = [
   },
 ];
 
+export const competitiveProgramming = {
+  totalSolved: "1000+",
+  summary: "1000+ problems solved across LeetCode and Codeforces.",
+  platforms: [
+    {
+      id: "codeforces",
+      name: "Codeforces",
+      handle: "SatyamM1911",
+      badge: "Pupil",
+      url: "https://codeforces.com/profile/SatyamM1911",
+      ariaLabel: "Satyam Mhetre on Codeforces",
+    },
+    {
+      id: "leetcode",
+      name: "LeetCode",
+      handle: "HumanInstance23",
+      badge: "DSA Practice",
+      url: "https://leetcode.com/u/HumanInstance23/",
+      ariaLabel: "Satyam Mhetre on LeetCode",
+    },
+  ],
+};
+
 export const achievements = [
   {
     id: "dsa",
     label: "Competitive Programming",
     title: "1000+ Problems Solved · Codeforces Pupil",
-    detail: "Across LeetCode and Codeforces.",
+    detail: "Across LeetCode (HumanInstance23) and Codeforces (SatyamM1911).",
     url: null,
+    links: [
+      { label: "LeetCode", url: "https://leetcode.com/u/HumanInstance23/" },
+      { label: "Codeforces", url: "https://codeforces.com/profile/SatyamM1911" },
+    ],
   },
   {
     id: "aws-cert",
@@ -253,13 +339,6 @@ export const achievements = [
     label: "Hackathon · 2025",
     title: "Mastercard Code for Change — Top 200 (Pune)",
     detail: "Built a career-tracking platform prototype within 12 hours.",
-    url: null,
-  },
-  {
-    id: "ieee-paper",
-    label: "Research · ECAI 2024",
-    title: "Published in IEEE Xplore",
-    detail: "\"Streamlining Healthcare: An Efficient Health Records Management System\"",
     url: null,
   },
 ];
@@ -278,6 +357,20 @@ export const socialLinks = [
     handle: "linkedin.com/in/satyam2147",
     url: "https://www.linkedin.com/in/satyam2147",
     ariaLabel: "Satyam Mhetre on LinkedIn",
+  },
+  {
+    id: "leetcode",
+    label: "LeetCode",
+    handle: "HumanInstance23",
+    url: "https://leetcode.com/u/HumanInstance23/",
+    ariaLabel: "Satyam Mhetre on LeetCode",
+  },
+  {
+    id: "codeforces",
+    label: "Codeforces",
+    handle: "SatyamM1911",
+    url: "https://codeforces.com/profile/SatyamM1911",
+    ariaLabel: "Satyam Mhetre on Codeforces",
   },
   {
     id: "email",

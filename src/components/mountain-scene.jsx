@@ -25,7 +25,6 @@ function valueNoise(x, z) {
   return a + (b - a) * ux + (c - a) * uz + (a - b - c + d) * ux * uz;
 }
 
-// 6-octave ridged multifractal alpine noise (crisp carved gullies & arêtes)
 function ridgedFbm(x, z, octaves = 6) {
   let sum = 0;
   let amp = 0.55;
@@ -54,29 +53,25 @@ const SUMMIT_XZ = [0, -41];
 
 /**
  * High-detail alpine heightfield:
- * - Broad, gentle rolling meadow & glacial approach (7.6°–9.7° across lower 50%)
- * - Steady rocky ridge shoulder (22°–23°)
- * - Dramatic steep summit horn erupting at the final pitch (51.9°, y ≈ 70.2!)
- * - Surrounding distant range strictly capped below y ≈ 30 (40+ units lower)
+ * Gentle sweeping approach slopes (7.6°–9.7°), steady mid ridge (22°–23°),
+ * and a dramatic steep summit horn at the final pitch (51.9°, y ≈ 70.2).
  */
 function getTerrainHeight(x, z) {
-  // Broad gentle valley & walkable glacial approach
   let h = gauss(x, z, 0, 22, 54, 48, 12.0);
   h += gauss(x, z, 0, -4, 44, 38, 14.5);
   h += gauss(x, z, 0, -24, 32, 26, 12.0);
 
-  // Steep dramatic summit horn at the final push
+  // Steep dramatic summit horn
   h += gauss(x, z, 0, -42, 13.5, 11.5, 31.0);
   h += gauss(x, z, 0, -42, 6.2, 6.0, 10.5);
 
-  // Lower surrounding mountain ranges framing the horizon
+  // Flanking mid-ground shoulders framing the main massif
   h += gauss(x, z, -68, -14, 32, 30, 16.0);
   h += gauss(x, z, 70, -18, 34, 28, 17.5);
   h += gauss(x, z, -88, -88, 42, 34, 21.0);
   h += gauss(x, z, 22, -108, 46, 34, 19.5);
   h += gauss(x, z, 92, -84, 38, 32, 20.5);
 
-  // Domain-warped rugged geological detail (gullies, ribs, crags)
   const wx = x * 0.028 + 3.1;
   const wz = z * 0.028 + 7.4;
   const warpX = valueNoise(wx, wz) * 1.4 - 0.7;
@@ -87,7 +82,6 @@ function getTerrainHeight(x, z) {
   h += macro * (6.2 * mask + 1.6);
   h += fine * (1.8 * mask);
 
-  // Hard radial outer ceiling so Summit is indisputably the highest peak
   const d = Math.hypot(x, z + 42);
   if (d > 30 && h > 27.0) {
     const t = Math.min(1.0, (d - 30) / 24.0);
@@ -97,15 +91,15 @@ function getTerrainHeight(x, z) {
   return h - 3.0;
 }
 
-// 7 switchback waypoints: gentle lower approach → moderate ridge → steep summit horn!
 const WAYPOINT_XZ = [
-  [-18, 54],          // 0: Base Camp (y ≈ 13.4)
-  [16, 35],           // 1: Camp I · Experience (y ≈ 20.0, 9.7° grade)
-  [-16, 17],          // 2: Ridge II · Projects (y ≈ 25.1, 7.9° grade)
-  [14, 0],            // 3: Ridge III · Published Paper (y ≈ 29.7, 7.6° grade)
-  [-11, -15],         // 4: Ridge IV · All Project Links (y ≈ 41.8, 22.5° grade)
-  [8, -29],           // 5: High Camp · Skills & Credentials (y ≈ 51.8, 23.0° grade)
-  [SUMMIT_XZ[0], SUMMIT_XZ[1]], // 6: The Summit (y ≈ 70.2, steep 51.9° final push!)
+  [-18, 54],                    // 0: Base Camp
+  [16, 35],                     // 1: Camp I · Experience
+  [-16, 17],                    // 2: Ridge II · SnapRoom
+  [14, 0],                      // 3: Ridge III · TripNest
+  [-11, -15],                   // 4: Ridge IV · Project Archive
+  [9, -27],                     // 5: High Camp · Skills & Credentials
+  [-5, -35],                    // 6: North Ridge · CP & DSA
+  [SUMMIT_XZ[0], SUMMIT_XZ[1]], // 7: The Summit (y ≈ 70.2)
 ];
 
 function createSoftTexture(size, innerAlpha = 0.9, midColor = "255,255,255") {
@@ -124,14 +118,101 @@ function createSoftTexture(size, innerAlpha = 0.9, midColor = "255,255,255") {
   return new THREE.CanvasTexture(canvas);
 }
 
-export function MountainScene({ activeStep = 0 }) {
+/**
+ * Generates a panoramic distant mountain silhouette ring around the scene
+ * so stacked lavender/pink/purple Himalayan peaks are clearly visible in the distance.
+ */
+function createDistantRangeMesh({
+  radius,
+  baseY,
+  minHeight,
+  maxHeight,
+  seedOffset,
+  colorBottom,
+  colorTop,
+  opacity,
+  segments = 240,
+}) {
+  const positions = [];
+  const colors = [];
+  const indices = [];
+  const colBot = new THREE.Color(colorBottom);
+  const colTop = new THREE.Color(colorTop);
+  const tmp = new THREE.Color();
+
+  for (let i = 0; i <= segments; i++) {
+    const u = i / segments;
+    const angle = u * Math.PI * 2;
+    const x = Math.cos(angle) * radius;
+    const z = Math.sin(angle) * radius - 36;
+
+    // Multi-frequency jagged alpine skyline silhouette (periodic via cos/sin)
+    const p1 = ridgedFbm(
+      Math.cos(angle) * 2.4 + seedOffset,
+      Math.sin(angle) * 2.4 + seedOffset * 0.6,
+      5
+    );
+    const p2 = ridgedFbm(
+      Math.cos(angle) * 5.8 - seedOffset * 0.5,
+      Math.sin(angle) * 5.8 + seedOffset * 1.1,
+      4
+    );
+
+    // Subtle harmonic variation creating grand flanking peaks + lower saddle directly behind summit
+    const behindHero = Math.exp(-Math.pow(Math.sin((angle + Math.PI * 0.5) * 0.5), 2) * 16.0);
+    const raw = p1 * 0.68 + p2 * 0.32;
+    const peakY =
+      minHeight +
+      raw * (maxHeight - minHeight) * (1.0 - behindHero * 0.34);
+
+    // Bottom skirt vertex
+    positions.push(x, baseY, z);
+    colors.push(colBot.r, colBot.g, colBot.b);
+
+    // Ridge crest vertex (slightly sunlit pink/purple tint on top edge)
+    positions.push(x, peakY, z);
+    tmp.lerpColors(colBot, colTop, 0.55 + raw * 0.45);
+    colors.push(tmp.r, tmp.g, tmp.b);
+
+    if (i < segments) {
+      const a = i * 2;
+      const b = a + 1;
+      const c = a + 2;
+      const d = a + 3;
+      indices.push(a, c, b, b, c, d);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+  geo.setIndex(indices);
+
+  const mat = new THREE.MeshBasicMaterial({
+    vertexColors: true,
+    transparent: opacity < 1,
+    opacity,
+    side: THREE.DoubleSide,
+    depthWrite: true,
+  });
+
+  const mesh = new THREE.Mesh(geo, mat);
+  return { mesh, geo, mat };
+}
+
+export function MountainScene({ activeStep = 0, onProjectWaypoints }) {
   const containerRef = useRef(null);
   const stepRef = useRef(activeStep);
+  const projectCbRef = useRef(onProjectWaypoints);
   const [webglUnavailable, setWebglUnavailable] = useState(false);
 
   useEffect(() => {
     stepRef.current = activeStep;
   }, [activeStep]);
+
+  useEffect(() => {
+    projectCbRef.current = onProjectWaypoints;
+  }, [onProjectWaypoints]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -154,7 +235,7 @@ export function MountainScene({ activeStep = 0 }) {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
     renderer.setSize(container.clientWidth, container.clientHeight);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.16;
+    renderer.toneMappingExposure = 1.14;
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
@@ -163,7 +244,7 @@ export function MountainScene({ activeStep = 0 }) {
       50,
       container.clientWidth / Math.max(1, container.clientHeight),
       0.5,
-      620
+      820
     );
 
     const waypointPositions = WAYPOINT_XZ.map(([wx, wz]) => {
@@ -189,7 +270,6 @@ export function MountainScene({ activeStep = 0 }) {
     }
     const trailCurve = new THREE.CatmullRomCurve3(trailPoints);
 
-    // Exact arc-length parameter u ∈ [0, 1] for each waypoint beacon
     const arcSamples = 450;
     const arcPoints = [];
     for (let i = 0; i <= arcSamples; i++) {
@@ -208,24 +288,25 @@ export function MountainScene({ activeStep = 0 }) {
       return bestU;
     });
 
+    // Pink · Yellow · Purple sunrise palette inspired directly by 6.jpeg!
     const atmosUniforms = {
       uProgress: { value: waypointU[stepRef.current] },
       uTime: { value: 0 },
-      uSunDir: { value: new THREE.Vector3(0.24, 0.2, -0.95).normalize() },
-      uFogColor: { value: new THREE.Color("#42588c") },
-      uSkyTop: { value: new THREE.Color("#091433") },
-      uSkyMid: { value: new THREE.Color("#263f77") },
-      uSkyRose: { value: new THREE.Color("#9e5676") },
-      uHorizon: { value: new THREE.Color("#ffbf78") },
-      uSunGlow: { value: new THREE.Color("#ffd494") },
-      uSnowLight: { value: new THREE.Color("#fff3e2") },
-      uSnowShadow: { value: new THREE.Color("#4c79ad") },
+      uSunDir: { value: new THREE.Vector3(0.28, 0.16, -0.94).normalize() },
+      uFogColor: { value: new THREE.Color("#886794") },
+      uSkyTop: { value: new THREE.Color("#2b2654") },       // Deep twilight purple
+      uSkyLavender: { value: new THREE.Color("#6e5b96") },  // Periwinkle-purple
+      uSkyPink: { value: new THREE.Color("#e884a0") },      // Luminous rose-pink
+      uHorizon: { value: new THREE.Color("#ffd270") },      // Golden-yellow sunrise
+      uSunGlow: { value: new THREE.Color("#ffe79e") },      // Soft yellow-gold glow
+      uSnowLight: { value: new THREE.Color("#ffebd9") },    // Warm peachy-pink sunlit snow
+      uSnowShadow: { value: new THREE.Color("#5a528c") },   // Soft purple-blue alpine shadow
     };
 
     // ------------------------------------------------------------
-    // 1. DRAMATIC SUNRISE ALPINE SKY DOME
+    // 1. PINK · YELLOW · PURPLE SUNRISE SKY DOME
     // ------------------------------------------------------------
-    const skyGeo = new THREE.SphereGeometry(420, 36, 24);
+    const skyGeo = new THREE.SphereGeometry(560, 40, 26);
     const skyMat = new THREE.ShaderMaterial({
       side: THREE.BackSide,
       depthWrite: false,
@@ -240,8 +321,8 @@ export function MountainScene({ activeStep = 0 }) {
       fragmentShader: `
         uniform vec3 uSunDir;
         uniform vec3 uSkyTop;
-        uniform vec3 uSkyMid;
-        uniform vec3 uSkyRose;
+        uniform vec3 uSkyLavender;
+        uniform vec3 uSkyPink;
         uniform vec3 uHorizon;
         uniform vec3 uSunGlow;
         uniform float uProgress;
@@ -252,28 +333,32 @@ export function MountainScene({ activeStep = 0 }) {
           vec3 d = normalize(vDir);
           float up = clamp(d.y, 0.0, 1.0);
 
-          vec3 col = mix(uHorizon, uSkyRose, smoothstep(0.0, 0.18, up));
-          col = mix(col, uSkyMid, smoothstep(0.14, 0.42, up));
-          col = mix(col, uSkyTop, smoothstep(0.36, 0.88, up));
+          // Layered yellow horizon -> rose pink -> lavender purple -> twilight violet zenith
+          vec3 col = mix(uHorizon, uSkyPink, smoothstep(0.0, 0.16, up));
+          col = mix(col, uSkyLavender, smoothstep(0.14, 0.36, up));
+          col = mix(col, uSkyTop, smoothstep(0.32, 0.80, up));
 
-          // Subtle shimmering dawn cirrus clouds
-          float cloudBand = exp(-pow((d.y - 0.12) * 8.5, 2.0));
-          float cloudWave = sin(d.x * 11.0 + uTime * 0.07) * cos(d.z * 7.0 - uTime * 0.04) * 0.5 + 0.5;
-          col = mix(col, mix(uSkyRose, uSunGlow, 0.55), cloudBand * cloudWave * 0.24);
+          // Wispy sunlit pink/yellow dawn cloud streaks across the sky band
+          float band1 = exp(-pow((d.y - 0.13) * 10.0, 2.0));
+          float band2 = exp(-pow((d.y - 0.25) * 12.0, 2.0));
+          float streak1 = sin(d.x * 16.0 + d.z * 5.0 + uTime * 0.06) * 0.5 + 0.5;
+          float streak2 = cos(d.x * 9.0 - d.z * 11.0 - uTime * 0.04) * 0.5 + 0.5;
+          col = mix(col, mix(uSkyPink, uHorizon, 0.58), band1 * streak1 * 0.36);
+          col = mix(col, mix(uSkyPink, uSkyLavender, 0.32), band2 * streak2 * 0.28);
 
-          // Radiant sun disc & golden Mie halo behind the summit horn
+          // Radiant sunrise solar glow peaking behind the mountain ridge
           float sunDot = max(dot(d, normalize(uSunDir)), 0.0);
-          float strength = mix(0.68, 1.18, uProgress);
-          col += uSunGlow * pow(sunDot, 7.0) * 0.36 * strength;
-          col += uSunGlow * pow(sunDot, 42.0) * 0.65 * strength;
-          col += vec3(1.0, 0.96, 0.88) * smoothstep(0.9968, 0.9994, sunDot) * 1.15;
+          float boost = mix(0.75, 1.25, uProgress);
+          col += uSunGlow * pow(sunDot, 5.5) * 0.34 * boost;
+          col += mix(uSkyPink, uSunGlow, 0.65) * pow(sunDot, 22.0) * 0.55 * boost;
+          col += vec3(1.0, 0.96, 0.82) * smoothstep(0.9965, 0.9994, sunDot) * 1.15;
 
-          // Subtle twinkling zenith stars
-          float starMask = smoothstep(0.32, 0.72, up) * (1.0 - uProgress * 0.35);
+          // Subtle fading stars near the deep purple zenith at lower camps
+          float starMask = smoothstep(0.40, 0.80, up) * (1.0 - uProgress * 0.55);
           vec2 sg = floor(d.xz / max(0.15, d.y) * 135.0);
           float rnd = fract(sin(dot(sg, vec2(127.1, 311.7))) * 43758.5453);
           float twinkle = 0.65 + 0.35 * sin(uTime * (1.5 + rnd * 3.0) + rnd * 20.0);
-          col += vec3(0.92, 0.95, 1.0) * step(0.994, rnd) * starMask * twinkle * 0.85;
+          col += vec3(0.96, 0.9, 1.0) * step(0.995, rnd) * starMask * twinkle * 0.7;
 
           gl_FragColor = vec4(col, 1.0);
         }
@@ -282,7 +367,47 @@ export function MountainScene({ activeStep = 0 }) {
     scene.add(new THREE.Mesh(skyGeo, skyMat));
 
     // ------------------------------------------------------------
-    // 2. HIGH-DETAIL SCULPTED TERRAIN (220×220 Grid + Rock Strata Shader)
+    // 2. DISTANT LAYERED MOUNTAIN RANGES (3 Sweeping Horizon Rings!)
+    // ------------------------------------------------------------
+    const distantRanges = [
+      // Nearest background ridge — rich dusty violet-plum peaks framing hero horn
+      createDistantRangeMesh({
+        radius: 178,
+        baseY: -35,
+        minHeight: 16,
+        maxHeight: 54,
+        seedOffset: 4.2,
+        colorBottom: "#352c54",
+        colorTop: "#6d4e7d",
+        opacity: 0.96,
+      }),
+      // Mid-far ridge — misty lavender-rose peaks catching sunrise glow
+      createDistantRangeMesh({
+        radius: 258,
+        baseY: -35,
+        minHeight: 20,
+        maxHeight: 62,
+        seedOffset: 11.7,
+        colorBottom: "#5c4878",
+        colorTop: "#b87496",
+        opacity: 0.88,
+      }),
+      // Furthest ethereal horizon range — soft pink-amber haze silhouettes
+      createDistantRangeMesh({
+        radius: 342,
+        baseY: -35,
+        minHeight: 22,
+        maxHeight: 68,
+        seedOffset: 19.3,
+        colorBottom: "#8f6994",
+        colorTop: "#e6a09a",
+        opacity: 0.74,
+      }),
+    ];
+    distantRanges.forEach((r) => scene.add(r.mesh));
+
+    // ------------------------------------------------------------
+    // 3. HIGH-DETAIL MAIN MOUNTAIN (220×220 Grid + Rock Strata Shader)
     // ------------------------------------------------------------
     const TERRAIN_SIZE = 300;
     const TERRAIN_SEG = 220;
@@ -315,7 +440,8 @@ export function MountainScene({ activeStep = 0 }) {
         uniform vec3 uSunGlow;
         uniform vec3 uSnowLight;
         uniform vec3 uSnowShadow;
-        uniform vec3 uSkyRose;
+        uniform vec3 uSkyPink;
+        uniform vec3 uSkyLavender;
         uniform float uProgress;
         varying vec3 vWorldPos;
         varying vec3 vSmoothNormal;
@@ -355,65 +481,59 @@ export function MountainScene({ activeStep = 0 }) {
           float h = vWorldPos.y;
           float slope = n.y;
 
-          // Procedural rock micro-detail, stratified cliff bands & alpine scree texture
           float micro = fbm(vWorldPos.xz * 0.24 + vWorldPos.y * 0.14);
           float grain = fbm(vWorldPos.xz * 0.85);
           float strata = sin(h * 1.45 + micro * 3.8) * 0.5 + 0.5;
 
-          // Lower alpine meadow / pine moss -> scree granite -> steep basalt cliffs
-          vec3 pineMoss = mix(vec3(0.055, 0.165, 0.16), vec3(0.11, 0.24, 0.20), micro);
-          vec3 meadowTundra = mix(vec3(0.14, 0.22, 0.22), vec3(0.24, 0.28, 0.30), micro);
-          vec3 darkCliff = vec3(0.095, 0.13, 0.225);
-          vec3 midGranite = vec3(0.23, 0.27, 0.365);
-          vec3 warmCliff = vec3(0.47, 0.37, 0.39);
+          // Rich alpine palette harmonized with pink/yellow/purple sunrise
+          vec3 pineMoss = mix(vec3(0.09, 0.14, 0.18), vec3(0.14, 0.20, 0.24), micro);
+          vec3 meadowTundra = mix(vec3(0.18, 0.18, 0.26), vec3(0.28, 0.25, 0.34), micro);
+          vec3 darkCliff = vec3(0.14, 0.12, 0.24);
+          vec3 midGranite = vec3(0.27, 0.24, 0.38);
+          vec3 warmCliff = vec3(0.56, 0.36, 0.42);
 
-          // Blend rock strata + crevice AO based on micro noise & steepness
           vec3 rock = mix(darkCliff, midGranite, clamp(strata * 0.48 + micro * 0.55, 0.0, 1.0));
           float ndlRaw = max(dot(n, normalize(uSunDir)), 0.0);
-          rock = mix(rock, warmCliff, ndlRaw * 0.44 * (0.6 + strata * 0.4));
-          rock *= (0.82 + grain * 0.32); // crisp micro rock grain
+          rock = mix(rock, warmCliff, ndlRaw * 0.48 * (0.6 + strata * 0.4));
+          rock *= (0.82 + grain * 0.32);
 
-          // Smooth organic lower vegetation -> rocky scree transition
           vec3 ground = mix(pineMoss, meadowTundra, smoothstep(11.0, 21.0, h + micro * 4.0));
           vec3 baseCol = mix(ground, rock, smoothstep(16.0, 27.0, h + (1.0 - slope) * 14.0));
-          // Expose granite rock on steep walls everywhere
           baseCol = mix(baseCol, rock, smoothstep(0.84, 0.58, slope));
 
-          // Detailed snowfields broken organically by noise & wind-scoured rock ridges
           float snowBreak = (micro - 0.35) * 9.0;
           float snowLine = smoothstep(23.0, 35.0, h + snowBreak) * smoothstep(0.42, 0.74, slope);
           float upperSnow = smoothstep(41.0, 56.0, h + snowBreak * 0.7) * smoothstep(0.24, 0.58, slope);
           float snowMask = clamp(max(snowLine, upperSnow), 0.0, 1.0);
 
-          // Warm golden sunlit snow vs crisp sapphire shadowed snow + tiny ice sparkle
           float sparkle = smoothstep(0.76, 0.94, vnoise(vWorldPos.xz * 3.4 + vWorldPos.y * 1.9));
-          vec3 litSnow = mix(uSnowShadow, uSnowLight, smoothstep(0.02, 0.62, ndlRaw + 0.16));
-          litSnow += vec3(1.0, 0.95, 0.85) * sparkle * ndlRaw * 0.22;
+          vec3 litSnow = mix(uSnowShadow, uSnowLight, smoothstep(0.02, 0.58, ndlRaw + 0.16));
+          litSnow += vec3(1.0, 0.94, 0.80) * sparkle * ndlRaw * 0.25;
           baseCol = mix(baseCol, litSnow, snowMask);
 
-          // Subtle etched topographic survey contours on lower/mid rocky slopes
+          // Delicate faint contours on lower rocky flanks
           float contourStep = 3.2;
           float cPhase = abs(fract(h / contourStep - 0.5) - 0.5) / max(fwidth(h / contourStep), 0.001);
           float cLine = 1.0 - smoothstep(0.0, 1.25, cPhase);
-          baseCol = mix(baseCol, vec3(0.68, 0.86, 1.0), cLine * 0.075 * (1.0 - snowMask * 0.75));
+          baseCol = mix(baseCol, vec3(0.92, 0.74, 0.86), cLine * 0.075 * (1.0 - snowMask * 0.75));
 
-          // Lighting: crisp directional dawn key + cool cobalt skylight fill + alpenglow rim
+          // Purple-lavender skylight fill + golden-pink sunrise key light
           float hemi = n.y * 0.5 + 0.5;
-          vec3 ambient = mix(vec3(0.09, 0.14, 0.28), vec3(0.44, 0.56, 0.80), hemi);
-          vec3 sunColor = mix(vec3(1.0, 0.74, 0.48), vec3(1.0, 0.82, 0.58), uProgress);
-          vec3 lit = baseCol * (ambient * 0.78 + sunColor * ndlRaw * (1.05 + uProgress * 0.24));
+          vec3 ambient = mix(vec3(0.16, 0.13, 0.28), mix(uSkyLavender, uSkyPink, 0.25) * 0.82, hemi);
+          vec3 sunColor = mix(vec3(1.0, 0.72, 0.60), vec3(1.0, 0.86, 0.58), uProgress);
+          vec3 lit = baseCol * (ambient * 0.76 + sunColor * ndlRaw * (1.08 + uProgress * 0.25));
 
           vec3 viewDir = normalize(cameraPosition - vWorldPos);
-          float rim = pow(1.0 - max(dot(n, viewDir), 0.0), 2.8);
-          lit += mix(uSkyRose, uSunGlow, 0.65) * rim * smoothstep(14.0, 58.0, h) * 0.34;
+          float rim = pow(1.0 - max(dot(n, viewDir), 0.0), 2.6);
+          lit += mix(uSkyPink, uSunGlow, 0.52) * rim * smoothstep(14.0, 58.0, h) * 0.42;
 
-          // Layered distance haze + valley cloud-sea fog
+          // Luminous pink-lavender valley haze
           float dist = length(cameraPosition - vWorldPos);
-          float distFog = 1.0 - exp(-pow(dist * mix(0.0072, 0.0054, uProgress), 1.45));
-          float valleyFog = exp(-max(h - 11.0, 0.0) * 0.072) * 0.68;
-          float fogAmt = clamp(max(distFog, valleyFog), 0.0, 0.92);
+          float distFog = 1.0 - exp(-pow(dist * mix(0.0068, 0.0052, uProgress), 1.42));
+          float valleyFog = exp(-max(h - 10.0, 0.0) * 0.072) * 0.66;
+          float fogAmt = clamp(max(distFog, valleyFog), 0.0, 0.88);
 
-          vec3 valleyMistCol = mix(uFogColor, uSkyRose * 0.85 + vec3(0.18, 0.14, 0.22), 0.35);
+          vec3 valleyMistCol = mix(uFogColor, mix(uSkyPink, uSunGlow, 0.35), 0.34);
           vec3 finalCol = mix(lit, valleyMistCol, fogAmt);
           gl_FragColor = vec4(finalCol, 1.0);
         }
@@ -422,9 +542,9 @@ export function MountainScene({ activeStep = 0 }) {
     scene.add(new THREE.Mesh(terrainGeo, terrainMat));
 
     // ------------------------------------------------------------
-    // 3. GLOWING EXPEDITION TRAIL (Follows Every Gentle Switchback + Steep Horn)
+    // 4. EXPEDITION TRAIL LINE (No Floating/Pulsing Save-Point Beacons!)
     // ------------------------------------------------------------
-    const trailGeo = new THREE.TubeGeometry(trailCurve, 260, 0.28, 8, false);
+    const trailGeo = new THREE.TubeGeometry(trailCurve, 260, 0.26, 8, false);
     const trailMat = new THREE.ShaderMaterial({
       uniforms: {
         uTrailProgress: { value: waypointU[stepRef.current] },
@@ -447,14 +567,14 @@ export function MountainScene({ activeStep = 0 }) {
         void main() {
           float t = vUv.x;
           float climbed = 1.0 - smoothstep(uTrailProgress - 0.012, uTrailProgress + 0.012, t);
-          float flow = 0.82 + 0.18 * sin(t * 78.0 - uTime * 3.8);
+          float flow = 0.88 + 0.12 * sin(t * 72.0 - uTime * 2.8);
 
-          vec3 climbedCol = vec3(1.0, 0.66, 0.28) * (1.45 * flow);
-          float dash = step(0.4, fract(t * 64.0 - uTime * 0.14));
-          vec3 aheadCol = vec3(0.62, 0.90, 1.0);
+          vec3 climbedCol = vec3(1.0, 0.78, 0.38) * (1.28 * flow);
+          float dash = step(0.42, fract(t * 64.0));
+          vec3 aheadCol = vec3(0.96, 0.78, 0.90);
 
           vec3 col = mix(aheadCol, climbedCol, climbed);
-          float alpha = mix(dash * 0.72, 0.98, climbed);
+          float alpha = mix(dash * 0.65, 0.95, climbed);
 
           if (alpha < 0.05) discard;
           gl_FragColor = vec4(col, alpha);
@@ -464,79 +584,7 @@ export function MountainScene({ activeStep = 0 }) {
     scene.add(new THREE.Mesh(trailGeo, trailMat));
 
     // ------------------------------------------------------------
-    // 4. WAYPOINT CAIRN BEACONS + SUMMIT LIGHTHOUSE SHAFT
-    // ------------------------------------------------------------
-    const beaconGeos = [];
-    const beaconMats = [];
-    const beaconNodes = [];
-
-    const poleGeo = new THREE.CylinderGeometry(0.06, 0.09, 2.3, 6);
-    const gemGeo = new THREE.OctahedronGeometry(0.48, 0);
-    const ringGeo = new THREE.RingGeometry(0.85, 1.18, 32);
-    ringGeo.rotateX(-Math.PI / 2);
-    const beamGeo = new THREE.CylinderGeometry(0.18, 1.25, 28, 16, 1, true);
-    beamGeo.translate(0, 14, 0);
-    beaconGeos.push(poleGeo, gemGeo, ringGeo, beamGeo);
-
-    waypointPositions.forEach((wp, i) => {
-      const g = new THREE.Group();
-      const isSummit = i === waypointPositions.length - 1;
-      const scale = isSummit ? 1.85 : 1.05;
-      g.position.set(wp.x, wp.y + 0.15, wp.z);
-
-      const poleMat = new THREE.MeshBasicMaterial({
-        color: isSummit ? "#ffd08a" : "#e3eef8",
-        transparent: true,
-        opacity: 0.85,
-      });
-      const gemMat = new THREE.MeshBasicMaterial({
-        color: i === stepRef.current ? "#ffb054" : "#9ed8ff",
-      });
-      const ringMat = new THREE.MeshBasicMaterial({
-        color: "#ff9f4a",
-        transparent: true,
-        opacity: i === stepRef.current ? 0.9 : 0.0,
-        side: THREE.DoubleSide,
-        depthWrite: false,
-      });
-      beaconMats.push(poleMat, gemMat, ringMat);
-
-      const pole = new THREE.Mesh(poleGeo, poleMat);
-      pole.position.y = 1.15 * scale;
-      pole.scale.setScalar(scale);
-      g.add(pole);
-
-      const gem = new THREE.Mesh(gemGeo, gemMat);
-      gem.position.y = 2.65 * scale;
-      gem.scale.setScalar(scale);
-      g.add(gem);
-
-      const ring = new THREE.Mesh(ringGeo, ringMat);
-      ring.position.y = 0.35;
-      ring.scale.setScalar(scale);
-      g.add(ring);
-
-      if (isSummit) {
-        const beamMat = new THREE.MeshBasicMaterial({
-          color: "#ffc070",
-          transparent: true,
-          opacity: 0.22,
-          side: THREE.DoubleSide,
-          depthWrite: false,
-          blending: THREE.AdditiveBlending,
-        });
-        beaconMats.push(beamMat);
-        const beam = new THREE.Mesh(beamGeo, beamMat);
-        beam.position.y = 2.0;
-        g.add(beam);
-      }
-
-      beaconNodes.push({ gem, ring, ringMat, gemMat, scale, isSummit });
-      scene.add(g);
-    });
-
-    // ------------------------------------------------------------
-    // 5. DETAILED TWO-TIER ALPINE PINES + GRANITE BOULDERS
+    // 5. TWO-TIER ALPINE PINES + GRANITE BOULDERS
     // ------------------------------------------------------------
     const rand = (() => {
       let seed = 137;
@@ -551,8 +599,8 @@ export function MountainScene({ activeStep = 0 }) {
     lowerBoughGeo.translate(0, 1.4, 0);
     const upperBoughGeo = new THREE.ConeGeometry(0.8, 2.5, 6);
     upperBoughGeo.translate(0, 2.95, 0);
-    const lowerTreeMat = new THREE.MeshBasicMaterial({ color: "#0b2223" });
-    const upperTreeMat = new THREE.MeshBasicMaterial({ color: "#143536" });
+    const lowerTreeMat = new THREE.MeshBasicMaterial({ color: "#151d2e" });
+    const upperTreeMat = new THREE.MeshBasicMaterial({ color: "#212e42" });
 
     const lowerTrees = new THREE.InstancedMesh(lowerBoughGeo, lowerTreeMat, treeCount);
     const upperTrees = new THREE.InstancedMesh(upperBoughGeo, upperTreeMat, treeCount);
@@ -589,10 +637,9 @@ export function MountainScene({ activeStep = 0 }) {
     upperTrees.instanceMatrix.needsUpdate = true;
     scene.add(lowerTrees, upperTrees);
 
-    // Scattered alpine granite boulders along mid/upper ridges for tactile rocky detail
     const rockCount = 150;
     const boulderGeo = new THREE.DodecahedronGeometry(0.95, 0);
-    const boulderMat = new THREE.MeshBasicMaterial({ color: "#28334e" });
+    const boulderMat = new THREE.MeshBasicMaterial({ color: "#322b4f" });
     const boulders = new THREE.InstancedMesh(boulderGeo, boulderMat, rockCount);
     let placedRocks = 0;
 
@@ -611,12 +658,9 @@ export function MountainScene({ activeStep = 0 }) {
       }
       if (nearTrail) continue;
 
-      const sx = 0.5 + rand() * 1.4;
-      const sy = 0.35 + rand() * 0.9;
-      const sz = 0.5 + rand() * 1.3;
       dummy.position.set(rx, ry - 0.25, rz);
       dummy.rotation.set(rand() * Math.PI, rand() * Math.PI, rand() * Math.PI);
-      dummy.scale.set(sx, sy, sz);
+      dummy.scale.set(0.5 + rand() * 1.4, 0.35 + rand() * 0.9, 0.5 + rand() * 1.3);
       dummy.updateMatrix();
       boulders.setMatrixAt(placedRocks, dummy.matrix);
       placedRocks++;
@@ -626,9 +670,9 @@ export function MountainScene({ activeStep = 0 }) {
     scene.add(boulders);
 
     // ------------------------------------------------------------
-    // 6. DRIFTING CLOUD SEA (Mid-Altitude Sea Below Upper Horn)
+    // 6. DRIFTING PINK-LAVENDER CLOUD SEA
     // ------------------------------------------------------------
-    const cloudTex = createSoftTexture(128, 0.34, "244, 212, 224");
+    const cloudTex = createSoftTexture(128, 0.36, "250, 198, 214");
     const cloudMat = new THREE.SpriteMaterial({
       map: cloudTex,
       transparent: true,
@@ -638,13 +682,12 @@ export function MountainScene({ activeStep = 0 }) {
     const clouds = [];
     for (let i = 0; i < 44; i++) {
       const sprite = new THREE.Sprite(cloudMat);
-      const cx = (rand() - 0.5) * 220;
-      const cy = 24.5 + rand() * 11.5;
-      const cz = -115 + rand() * 185;
-      const sx = 34 + rand() * 52;
-      const sy = 8 + rand() * 11;
-      sprite.position.set(cx, cy, cz);
-      sprite.scale.set(sx, sy, 1);
+      sprite.position.set(
+        (rand() - 0.5) * 225,
+        24.5 + rand() * 12.0,
+        -120 + rand() * 190
+      );
+      sprite.scale.set(34 + rand() * 52, 8 + rand() * 11, 1);
       scene.add(sprite);
       clouds.push({ sprite, speed: 1.4 + rand() * 2.5 });
     }
@@ -652,11 +695,11 @@ export function MountainScene({ activeStep = 0 }) {
     // ------------------------------------------------------------
     // 7. SUMMIT BANNER WIND PLUME
     // ------------------------------------------------------------
-    const plumeTex = createSoftTexture(64, 0.4, "255, 234, 216");
+    const plumeTex = createSoftTexture(64, 0.4, "255, 224, 210");
     const plumeMat = new THREE.SpriteMaterial({
       map: plumeTex,
       transparent: true,
-      opacity: 0.48,
+      opacity: 0.46,
       depthWrite: false,
     });
     const plumes = [];
@@ -668,10 +711,10 @@ export function MountainScene({ activeStep = 0 }) {
     }
 
     // ------------------------------------------------------------
-    // 8. LIVE SNOWFALL + WIND-DRIVEN SPINDRIFT STREAKS
+    // 8. LIVE SNOWFALL + WIND-DRIVEN SPINDRIFT
     // ------------------------------------------------------------
-    const snowTex = createSoftTexture(32, 0.95, "255, 255, 255");
-    const snowCount = 460;
+    const snowTex = createSoftTexture(32, 0.92, "255, 245, 242");
+    const snowCount = 440;
     const snowPos = new Float32Array(snowCount * 3);
     const snowVel = new Float32Array(snowCount * 2);
     for (let i = 0; i < snowCount; i++) {
@@ -687,13 +730,13 @@ export function MountainScene({ activeStep = 0 }) {
       size: 0.78,
       map: snowTex,
       transparent: true,
-      opacity: 0.68,
+      opacity: 0.64,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
     });
     scene.add(new THREE.Points(snowGeo, snowMat));
 
-    const streakCount = 95;
+    const streakCount = 90;
     const streakPositions = new Float32Array(streakCount * 6);
     const streakOrigins = [];
     for (let i = 0; i < streakCount; i++) {
@@ -708,9 +751,9 @@ export function MountainScene({ activeStep = 0 }) {
     const streakGeo = new THREE.BufferGeometry();
     streakGeo.setAttribute("position", new THREE.BufferAttribute(streakPositions, 3));
     const streakMat = new THREE.LineBasicMaterial({
-      color: "#dcedff",
+      color: "#ffe6ee",
       transparent: true,
-      opacity: 0.24,
+      opacity: 0.22,
       depthWrite: false,
     });
     scene.add(new THREE.LineSegments(streakGeo, streakMat));
@@ -729,7 +772,7 @@ export function MountainScene({ activeStep = 0 }) {
         3
       )
     );
-    const birdMat = new THREE.MeshBasicMaterial({ color: "#111a30", side: THREE.DoubleSide });
+    const birdMat = new THREE.MeshBasicMaterial({ color: "#231a3d", side: THREE.DoubleSide });
     const birds = [];
     for (let i = 0; i < 6; i++) {
       const mesh = new THREE.Mesh(birdGeo, birdMat);
@@ -760,12 +803,15 @@ export function MountainScene({ activeStep = 0 }) {
     };
     window.addEventListener("resize", onResize);
 
-    const fogStart = new THREE.Color("#42588c");
-    const fogEnd = new THREE.Color("#73668e");
-    const roseStart = new THREE.Color("#8a4f78");
-    const roseEnd = new THREE.Color("#c96b6e");
-    const horStart = new THREE.Color("#f0a66e");
-    const horEnd = new THREE.Color("#ffd896");
+    // Dynamic sunrise evolution: lavender-pink pre-dawn → vivid yellow/pink/purple summit sunrise!
+    const fogStart = new THREE.Color("#795d8f");
+    const fogEnd = new THREE.Color("#a8789e");
+    const pinkStart = new THREE.Color("#d9789d");
+    const pinkEnd = new THREE.Color("#f59393");
+    const horStart = new THREE.Color("#f7be72");
+    const horEnd = new THREE.Color("#ffe38a");
+    const topStart = new THREE.Color("#241f4c");
+    const topEnd = new THREE.Color("#3c2f6e");
 
     let curveU = waypointU[stepRef.current];
     let lastTime = performance.now();
@@ -775,9 +821,13 @@ export function MountainScene({ activeStep = 0 }) {
     const desiredLookAt = new THREE.Vector3();
     const smoothCamPos = new THREE.Vector3();
     const smoothLookAt = new THREE.Vector3();
-    const activeGemColor = new THREE.Color("#ffb054");
-    const visitedGemColor = new THREE.Color("#ff8f3a");
-    const aheadGemColor = new THREE.Color("#9ed8ff");
+    const projVec = new THREE.Vector3();
+    const projectedList = waypointPositions.map(() => ({
+      x: 0,
+      y: 0,
+      visible: false,
+      dist: 0,
+    }));
 
     const computeTrailPose = (u, outCam, outLook) => {
       const isNarrow = container.clientWidth < 768;
@@ -789,7 +839,6 @@ export function MountainScene({ activeStep = 0 }) {
       const wpPt = trailCurve.getPointAt(clampedU);
 
       if (clampedU < 0.03) {
-        // Grand Base Camp vista showing gentle sweeping trail ascending toward steep summit horn
         outCam.set(-16, waypointPositions[0].y + 9.5, 82 + (isNarrow ? 12 : 0));
         outLook.set(0, summitPos.y * 0.56, -18);
         return;
@@ -798,21 +847,23 @@ export function MountainScene({ activeStep = 0 }) {
       const camLift = isNarrow ? 8.2 : 6.4;
       outCam.set(baseCam.x, baseCam.y + camLift, baseCam.z + (isNarrow ? 10 : 5));
 
-      // Frame waypoint trail beacon cleanly while lifting eyes toward the steep summit horn
       const summitPull = THREE.MathUtils.smoothstep(clampedU, 0.12, 0.94);
       outLook.lerpVectors(wpPt, summitPos, 0.3 + summitPull * 0.5);
       outLook.y = THREE.MathUtils.lerp(wpPt.y + 3.6, summitPos.y - 1.5, summitPull);
 
-      // Dramatic summit overlook looking across clouds and lower range far below
+      // Panoramic sunrise overlook from summit showcasing layered distant mountains
       if (clampedU > 0.92) {
         const sFactor = THREE.MathUtils.smoothstep(clampedU, 0.92, 1.0);
-        const sCam = new THREE.Vector3(summitPos.x, summitPos.y + 6.5, summitPos.z + (isNarrow ? 34 : 26));
-        const sLook = new THREE.Vector3(summitPos.x, summitPos.y - 12.0, summitPos.z - 46);
+        const sCam = new THREE.Vector3(
+          summitPos.x,
+          summitPos.y + 6.5,
+          summitPos.z + (isNarrow ? 34 : 26)
+        );
+        const sLook = new THREE.Vector3(summitPos.x, summitPos.y - 9.0, summitPos.z - 62);
         outCam.lerp(sCam, sFactor);
         outLook.lerp(sLook, sFactor);
       }
 
-      // Clamp safely above sculpted mountain rock
       const groundAtCam = getTerrainHeight(outCam.x, outCam.z);
       if (outCam.y < groundAtCam + 4.4) {
         outCam.y = groundAtCam + 4.4;
@@ -840,8 +891,9 @@ export function MountainScene({ activeStep = 0 }) {
       trailMat.uniforms.uTrailProgress.value = Math.max(0.02, curveU);
 
       atmosUniforms.uFogColor.value.lerpColors(fogStart, fogEnd, curveU);
-      atmosUniforms.uSkyRose.value.lerpColors(roseStart, roseEnd, curveU);
+      atmosUniforms.uSkyPink.value.lerpColors(pinkStart, pinkEnd, curveU);
       atmosUniforms.uHorizon.value.lerpColors(horStart, horEnd, curveU);
+      atmosUniforms.uSkyTop.value.lerpColors(topStart, topEnd, curveU);
 
       pointer.x += (pointer.tx - pointer.x) * Math.min(1, dt * 3.0);
       pointer.y += (pointer.ty - pointer.y) * Math.min(1, dt * 3.0);
@@ -857,25 +909,10 @@ export function MountainScene({ activeStep = 0 }) {
       camera.position.copy(smoothCamPos);
       camera.lookAt(smoothLookAt);
 
-      beaconNodes.forEach((node, idx) => {
-        const isActive = idx === step;
-        const isVisited = idx < step;
-        node.gem.rotation.y = t * (isActive ? 1.8 : 0.6) + idx;
-        if (isActive) {
-          node.gemMat.color.copy(activeGemColor);
-          const pulse = 1.0 + Math.sin(t * 3.2) * 0.35;
-          node.ring.scale.setScalar(node.scale * pulse);
-          node.ringMat.opacity = 0.82 - Math.sin(t * 3.2) * 0.24;
-        } else {
-          node.gemMat.color.copy(isVisited ? visitedGemColor : aheadGemColor);
-          node.ringMat.opacity = 0.0;
-        }
-      });
-
       if (!prefersReduced) {
         for (const c of clouds) {
           c.sprite.position.x += c.speed * dt;
-          if (c.sprite.position.x > 115) c.sprite.position.x = -115;
+          if (c.sprite.position.x > 120) c.sprite.position.x = -120;
         }
 
         for (const p of plumes) {
@@ -931,6 +968,27 @@ export function MountainScene({ activeStep = 0 }) {
       }
 
       renderer.render(scene, camera);
+
+      // Project every 3D terrain waypoint into exact 2D screen coordinates for DOM anchors
+      if (projectCbRef.current) {
+        const w = container.clientWidth;
+        const h = container.clientHeight;
+        for (let i = 0; i < waypointPositions.length; i++) {
+          const wp = waypointPositions[i];
+          projVec.set(wp.x, wp.y + 1.8, wp.z);
+          const dist = camera.position.distanceTo(projVec);
+          projVec.project(camera);
+          const sx = (projVec.x * 0.5 + 0.5) * w;
+          const sy = (-projVec.y * 0.5 + 0.5) * h;
+          const inFront = projVec.z >= -1 && projVec.z <= 1;
+          const onScreen = sx > -40 && sx < w + 40 && sy > -40 && sy < h + 40;
+          projectedList[i].x = sx;
+          projectedList[i].y = sy;
+          projectedList[i].dist = dist;
+          projectedList[i].visible = inFront && onScreen;
+        }
+        projectCbRef.current(projectedList, w, h, curveU, waypointU[step]);
+      }
     };
 
     rafId = requestAnimationFrame(animate);
@@ -942,12 +1000,14 @@ export function MountainScene({ activeStep = 0 }) {
 
       skyGeo.dispose();
       skyMat.dispose();
+      distantRanges.forEach((r) => {
+        r.geo.dispose();
+        r.mat.dispose();
+      });
       terrainGeo.dispose();
       terrainMat.dispose();
       trailGeo.dispose();
       trailMat.dispose();
-      beaconGeos.forEach((g) => g.dispose());
-      beaconMats.forEach((m) => m.dispose());
       lowerBoughGeo.dispose();
       upperBoughGeo.dispose();
       lowerTreeMat.dispose();
@@ -980,7 +1040,7 @@ export function MountainScene({ activeStep = 0 }) {
         className="fixed inset-0 z-0 overflow-hidden"
         style={{
           background:
-            "linear-gradient(180deg, #091433 0%, #263f77 38%, #9e5676 68%, #ffbf78 100%)",
+            "linear-gradient(180deg, #2b2654 0%, #6e5b96 34%, #e884a0 64%, #ffd270 100%)",
         }}
       >
         <svg
@@ -990,13 +1050,18 @@ export function MountainScene({ activeStep = 0 }) {
           fill="none"
         >
           <path
+            d="M0 900 L0 560 L210 470 L390 520 L600 410 L820 490 L1060 390 L1280 480 L1440 430 L1440 900 Z"
+            fill="#8a608f"
+            fillOpacity="0.65"
+          />
+          <path
             d="M0 900 L0 680 L280 570 L500 610 L720 190 L940 600 L1180 520 L1440 660 L1440 900 Z"
-            fill="#1e315d"
-            fillOpacity="0.88"
+            fill="#3b2f60"
+            fillOpacity="0.9"
           />
           <path
             d="M0 900 L0 740 L310 610 L540 670 L720 260 L920 640 L1180 570 L1440 690 L1440 900 Z"
-            fill="#0b132b"
+            fill="#1d1838"
           />
         </svg>
       </div>

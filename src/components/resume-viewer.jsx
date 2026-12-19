@@ -16,13 +16,15 @@ export function ResumeViewer() {
   const [viewMode, setViewMode] = useState("pdf");
   const githubLink = socialLinks.find((l) => l.id === "github");
   const linkedinLink = socialLinks.find((l) => l.id === "linkedin");
+  const leetcodeLink = socialLinks.find((l) => l.id === "leetcode");
+  const codeforcesLink = socialLinks.find((l) => l.id === "codeforces");
   const job = experience[0];
   const projectList = featuredProjects;
 
   return (
     <div className="min-h-screen bg-[var(--alpine-void)] text-[var(--alpine-snow)]">
       {/* Header bar */}
-      <header className="no-print sticky top-0 z-30 h-[66px] px-5 sm:px-8 lg:px-12 border-b border-[var(--rule-alpine)] bg-[rgba(11,19,43,0.92)] backdrop-blur-md flex items-center justify-between gap-4">
+      <header className="no-print sticky top-0 z-30 h-[66px] px-5 sm:px-8 lg:px-12 border-b border-[var(--rule-alpine)] bg-[rgba(29,24,56,0.92)] backdrop-blur-md flex items-center justify-between gap-4">
         <Link
           href="/"
           className="inline-flex items-center gap-2.5 text-[var(--alpine-snow)] hover:text-[var(--summit-amber-soft)] transition-colors"
@@ -138,7 +140,7 @@ export function ResumeViewer() {
                     {profile.email}
                   </a>
                 </div>
-                <div className="flex sm:justify-end gap-4 mt-1">
+                <div className="flex sm:justify-end flex-wrap gap-x-4 gap-y-1 mt-1">
                   {linkedinLink && (
                     <a
                       href={linkedinLink.url}
@@ -157,6 +159,26 @@ export function ResumeViewer() {
                       className="hover:text-[var(--summit-amber-soft)] underline underline-offset-4"
                     >
                       GitHub
+                    </a>
+                  )}
+                  {leetcodeLink && (
+                    <a
+                      href={leetcodeLink.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="hover:text-[var(--summit-amber-soft)] underline underline-offset-4"
+                    >
+                      LeetCode
+                    </a>
+                  )}
+                  {codeforcesLink && (
+                    <a
+                      href={codeforcesLink.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="hover:text-[var(--summit-amber-soft)] underline underline-offset-4"
+                    >
+                      Codeforces
                     </a>
                   )}
                 </div>
@@ -275,6 +297,24 @@ export function ResumeViewer() {
                         >
                           {a.urlLabel}
                         </a>
+                      </>
+                    )}
+                    {a.links && (
+                      <>
+                        {" "}
+                        ({a.links.map((lk, idx) => (
+                          <span key={lk.label}>
+                            <a
+                              href={lk.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-[var(--summit-amber-soft)] underline underline-offset-4"
+                            >
+                              {lk.label}
+                            </a>
+                            {idx < a.links.length - 1 ? " · " : ""}
+                          </span>
+                        ))})
                       </>
                     )}
                   </li>

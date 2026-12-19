@@ -18,7 +18,7 @@ const MountainScene = dynamic(
         className="fixed inset-0 z-0"
         style={{
           background:
-            "linear-gradient(180deg, #091433 0%, #263f77 40%, #9e5676 72%, #ffbf78 100%)",
+            "linear-gradient(180deg, #2b2654 0%, #6e5b96 36%, #e884a0 68%, #ffd270 100%)",
         }}
       />
     ),
@@ -27,21 +27,130 @@ const MountainScene = dynamic(
 
 const TOTAL = ascentSteps.length;
 
+function clamp(v, min, max) {
+  return Math.max(min, Math.min(max, v));
+}
+
+// Compute screen-center-relative offset from a waypoint's live 3D terrain screen position
+function getOriginOffset(wp, viewportW, viewportH, fallbackY = 90) {
+  if (!wp || !wp.visible || !viewportW || !viewportH) {
+    return { x: 0, y: fallbackY };
+  }
+  const dx = clamp(wp.x - viewportW / 2, -viewportW * 0.42, viewportW * 0.42);
+  const dy = clamp(wp.y - viewportH / 2, -viewportH * 0.42, viewportH * 0.42);
+  return { x: dx, y: dy };
+}
+
+const stageVariants = {
+  initial: (custom) => ({
+    opacity: 0,
+    scale: 0.1,
+    x: custom.enter.x,
+    y: custom.enter.y,
+    filter: "blur(6px)",
+  }),
+  animate: {
+    opacity: 1,
+    scale: 1,
+    x: 0,
+    y: 0,
+    filter: "blur(0px)",
+    transition: {
+      delay: 0.16,
+      duration: 0.68,
+      ease: [0.16, 1, 0.3, 1],
+    },
+  },
+  exit: (custom) => ({
+    opacity: 0,
+    scale: 0.08,
+    x: custom.exit.x,
+    y: custom.exit.y,
+    filter: "blur(6px)",
+    transition: {
+      duration: 0.38,
+      ease: [0.4, 0, 0.2, 1],
+    },
+  }),
+};
+
 export function AscentExperience() {
   const [step, setStep] = useState(0);
-  const [direction, setDirection] = useState(1);
+  const [hasMoved, setHasMoved] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [motionOrigin, setMotionOrigin] = useState({
+    enter: { x: 0, y: 110 },
+    exit: { x: 0, y: -90 },
+  });
+
   const lockRef = useRef(0);
   const touchStartYRef = useRef(null);
+  const stepRef = useRef(0);
+  const projectedRef = useRef(
+    ascentSteps.map(() => ({ x: 0, y: 0, visible: false, dist: 999 }))
+  );
+  const viewportRef = useRef({ w: 1280, h: 720 });
+  const pinRefs = useRef([]);
+
+  useEffect(() => {
+    stepRef.current = step;
+  }, [step]);
+
+  // Direct rAF DOM update from Three.js camera projection — ZERO React re-renders!
+  const handleProjectWaypoints = useCallback((list, w, h) => {
+    viewportRef.current.w = w;
+    viewportRef.current.h = h;
+    const active = stepRef.current;
+
+    for (let i = 0; i < list.length; i++) {
+      const p = list[i];
+      projectedRef.current[i] = p;
+      const el = pinRefs.current[i];
+      if (!el) continue;
+
+      const isActive = i === active;
+      const inView = p.visible && p.dist > 6 && p.dist < 260;
+
+      if (!inView || isActive) {
+        el.style.opacity = "0";
+        el.style.pointerEvents = "none";
+        el.style.transform = `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0) translate(-50%, -50%) scale(0.75)`;
+        continue;
+      }
+
+      const distFade = clamp(1.0 - (p.dist - 35) / 170, 0.35, 0.95);
+      const scale = clamp(1.08 - (p.dist - 25) / 220, 0.68, 1.05);
+      el.style.opacity = distFade.toFixed(3);
+      el.style.pointerEvents = "auto";
+      el.style.transform = `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0) translate(-50%, -50%) scale(${scale.toFixed(3)})`;
+    }
+  }, []);
 
   const goTo = useCallback(
     (targetIdx) => {
-      const clamped = Math.max(0, Math.min(TOTAL - 1, targetIdx));
+      const clamped = clamp(targetIdx, 0, TOTAL - 1);
       if (clamped === step) return;
-      setDirection(clamped > step ? 1 : -1);
+
+      const { w, h } = viewportRef.current;
+      const goingUp = clamped > step;
+      const exitOrigin = getOriginOffset(
+        projectedRef.current[step],
+        w,
+        h,
+        goingUp ? 120 : -110
+      );
+      const enterOrigin = getOriginOffset(
+        projectedRef.current[clamped],
+        w,
+        h,
+        goingUp ? -95 : 105
+      );
+
+      setMotionOrigin({ enter: enterOrigin, exit: exitOrigin });
+      setHasMoved(true);
       setStep(clamped);
       setMenuOpen(false);
-      lockRef.current = Date.now() + 760;
+      lockRef.current = Date.now() + 780;
 
       if (typeof window !== "undefined") {
         const hash = `#${ascentSteps[clamped].id}`;
@@ -56,7 +165,7 @@ export function AscentExperience() {
   const next = useCallback(() => goTo(step + 1), [goTo, step]);
   const prev = useCallback(() => goTo(step - 1), [goTo, step]);
 
-  // Honor deep-link hash on initial load (e.g., /#projects or /#research)
+  // Honor deep-link hash on initial load (e.g., /#tripnest or /#cp)
   useEffect(() => {
     const hash = window.location.hash?.replace("#", "");
     if (!hash) return;
@@ -80,8 +189,8 @@ export function AscentExperience() {
       }
 
       if (Date.now() < lockRef.current) return;
-      if (e.deltaY < 0) next(); // scroll up -> ascend!
-      else prev(); // scroll down -> descend!
+      if (e.deltaY < 0) next(); // scroll up -> ascend
+      else prev(); // scroll down -> descend
     };
 
     window.addEventListener("wheel", onWheel, { passive: true });
@@ -110,8 +219,8 @@ export function AscentExperience() {
       }
 
       if (Date.now() < lockRef.current) return;
-      if (delta < 0) next(); // swipe down (scroll up) -> ascend!
-      else prev(); // swipe up (scroll down) -> descend!
+      if (delta < 0) next(); // swipe down (scroll up) -> ascend
+      else prev(); // swipe up (scroll down) -> descend
     };
 
     window.addEventListener("touchstart", onTouchStart, { passive: true });
@@ -151,22 +260,59 @@ export function AscentExperience() {
 
   const current = ascentSteps[step];
   const progressPct = ((step + 1) / TOTAL) * 100;
+  const climbFillPct = TOTAL > 1 ? (step / (TOTAL - 1)) * 100 : 100;
 
   return (
     <MotionConfig reducedMotion="user">
       <div className="ascent-viewport bg-[var(--alpine-void)] text-[var(--alpine-snow)]">
-        {/* Live 3D Mountain World */}
-        <MountainScene activeStep={step} />
+        {/* Live 3D Mountain World projecting terrain waypoints into screen space */}
+        <MountainScene
+          activeStep={step}
+          onProjectWaypoints={handleProjectWaypoints}
+        />
 
-        {/* Subtle centered radial vignette preserving vibrant outer sky & mountain ridges */}
+        {/* Subtle centered radial vignette preserving vibrant sunrise sky & ranges */}
         <div
           aria-hidden="true"
           className="fixed inset-0 z-[1] pointer-events-none"
           style={{
             background:
-              "radial-gradient(ellipse at center, rgba(7,14,34,0.34) 0%, rgba(7,14,34,0.12) 55%, rgba(7,14,34,0.22) 100%)",
+              "radial-gradient(ellipse at center, rgba(24,18,46,0.28) 0%, rgba(24,18,46,0.10) 55%, rgba(24,18,46,0.22) 100%)",
           }}
         />
+
+        {/* Live 3D Terrain-Anchored Waypoint Markers (shrink target & clickable!) */}
+        <div
+          aria-label="Waypoints pinned on mountain terrain"
+          className="fixed inset-0 z-[5] pointer-events-none overflow-hidden"
+        >
+          {ascentSteps.map((s, idx) => (
+            <button
+              key={s.id}
+              ref={(el) => {
+                pinRefs.current[idx] = el;
+              }}
+              type="button"
+              onClick={() => goTo(idx)}
+              aria-label={`Travel to ${s.title}`}
+              style={{ opacity: 0, pointerEvents: "none", left: 0, top: 0 }}
+              className="group fixed inline-flex items-center gap-1.5 px-2 py-1 bg-[rgba(26,20,50,0.68)] backdrop-blur-sm border border-[var(--rule-alpine-strong)] text-[var(--alpine-snow)] hover:border-[var(--summit-amber)] hover:bg-[rgba(26,20,50,0.9)] transition-colors duration-200 cursor-pointer will-change-transform"
+            >
+              <span
+                aria-hidden="true"
+                className={`w-2 h-2 rounded-full shrink-0 ${
+                  idx < step ? "bg-[var(--summit-amber)]" : "bg-[var(--alpine-mist)]"
+                } group-hover:bg-[var(--summit-amber-soft)]`}
+              />
+              <span className="font-mono text-[9.5px] tracking-[0.12em] text-[var(--summit-amber-soft)]">
+                {s.code}
+              </span>
+              <span className="hidden sm:inline font-mono text-[9.5px] uppercase tracking-[0.12em] whitespace-nowrap">
+                {s.label}
+              </span>
+            </button>
+          ))}
+        </div>
 
         {/* Minimal Floating Header */}
         <header className="fixed top-0 left-0 right-0 z-30 h-[66px] px-5 sm:px-8 lg:px-12 flex items-center justify-between">
@@ -190,7 +336,7 @@ export function AscentExperience() {
           <div className="flex items-center gap-3">
             <Link
               href="/resume"
-              className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 border border-[var(--rule-alpine-strong)] bg-[rgba(11,19,43,0.48)] backdrop-blur-sm font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--alpine-snow)] hover:border-[var(--summit-amber)] hover:text-[var(--summit-amber-soft)] transition-colors"
+              className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 border border-[var(--rule-alpine-strong)] bg-[rgba(26,20,50,0.48)] backdrop-blur-sm font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--alpine-snow)] hover:border-[var(--summit-amber)] hover:text-[var(--summit-amber-soft)] transition-colors"
             >
               <span>Resume</span>
               <span aria-hidden="true">↗</span>
@@ -202,7 +348,7 @@ export function AscentExperience() {
               aria-expanded={menuOpen}
               aria-controls="trail-map-drawer"
               aria-label={menuOpen ? "Close trail map" : "Open trail map"}
-              className="inline-flex items-center gap-2 px-3.5 py-2 border border-[var(--rule-alpine-strong)] bg-[rgba(11,19,43,0.52)] backdrop-blur-sm font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--alpine-snow)] hover:border-[var(--alpine-snow)] transition-colors cursor-pointer"
+              className="inline-flex items-center gap-2 px-3.5 py-2 border border-[var(--rule-alpine-strong)] bg-[rgba(26,20,50,0.52)] backdrop-blur-sm font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--alpine-snow)] hover:border-[var(--alpine-snow)] transition-colors cursor-pointer"
             >
               <span>{menuOpen ? "Close" : "Route"}</span>
               <span className="text-[var(--summit-amber-soft)]" aria-hidden="true">
@@ -222,7 +368,7 @@ export function AscentExperience() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -12 }}
               transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-              className="fixed top-[74px] right-5 sm:right-8 lg:right-12 z-40 w-[min(90vw,310px)] bg-[rgba(9,16,38,0.92)] backdrop-blur-lg border border-[var(--rule-alpine-strong)] p-5"
+              className="fixed top-[74px] right-5 sm:right-8 lg:right-12 z-40 w-[min(90vw,310px)] bg-[rgba(26,20,50,0.92)] backdrop-blur-lg border border-[var(--rule-alpine-strong)] p-5"
             >
               <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-[var(--alpine-dim)] pb-3 border-b border-[var(--rule-alpine)]">
                 Trail Waypoints
@@ -270,15 +416,21 @@ export function AscentExperience() {
           )}
         </AnimatePresence>
 
-        {/* Right-Edge Elevation Trail Progress Rail (Desktop) */}
+        {/* Vertical Elevation Progress Rail — climbs BOTTOM → TOP (01 Base at bottom, 08 Summit at top!) */}
         <aside
           aria-label="Mountain ascent waypoint indicator"
-          className="hidden md:flex fixed right-6 lg:right-9 top-1/2 -translate-y-1/2 z-20 flex-col items-end gap-4 select-none"
+          className="hidden md:flex fixed right-6 lg:right-9 top-1/2 -translate-y-1/2 z-20 flex-col-reverse items-end gap-4 select-none"
         >
+          {/* Background vertical track + rising bottom-to-top golden progress fill */}
           <span
             aria-hidden="true"
-            className="absolute right-[4.5px] top-2 bottom-2 w-[1px] bg-[var(--rule-alpine-strong)]"
-          />
+            className="absolute right-[4.5px] top-1.5 bottom-1.5 w-[1px] bg-[var(--rule-alpine-strong)]"
+          >
+            <span
+              className="absolute left-1/2 -translate-x-1/2 bottom-0 w-[2px] bg-[var(--summit-amber)] transition-all duration-500 ease-out"
+              style={{ height: `${climbFillPct}%` }}
+            />
+          </span>
           {ascentSteps.map((s, idx) => {
             const active = idx === step;
             const climbed = idx < step;
@@ -306,8 +458,8 @@ export function AscentExperience() {
                     active
                       ? "bg-[var(--summit-amber)] border-[var(--summit-amber)] scale-125"
                       : climbed
-                        ? "bg-[var(--summit-amber)]/70 border-[var(--summit-amber)]/85"
-                        : "bg-[var(--alpine-void)]/80 border-[var(--alpine-snow)]/55 group-hover:border-[var(--summit-amber)]"
+                        ? "bg-[var(--summit-amber)]/80 border-[var(--summit-amber)]"
+                        : "bg-[var(--alpine-void)]/85 border-[var(--alpine-snow)]/55 group-hover:border-[var(--summit-amber)]"
                   }`}
                 />
               </button>
@@ -315,21 +467,22 @@ export function AscentExperience() {
           })}
         </aside>
 
-        {/* Active Stage Viewport — EVERY stop cleanly centered on screen! */}
+        {/* Active Stage Viewport — boxes emerge from & shrink back onto their actual 3D terrain waypoint */}
         <main
           id="stage-content"
-          className="relative z-10 h-full w-full flex items-center justify-center px-5 sm:px-8 md:px-14 pt-[66px] pb-[78px]"
+          className="relative z-10 h-full w-full flex items-center justify-center px-5 sm:px-8 md:px-14 pt-[66px] pb-[78px] pointer-events-none"
         >
-          <AnimatePresence mode="wait" custom={direction}>
+          <AnimatePresence mode="wait" custom={motionOrigin}>
             <motion.section
               key={current.id}
               aria-label={current.title}
-              custom={direction}
-              initial={{ opacity: 0, y: direction > 0 ? 32 : -32, scale: 0.985, filter: "blur(5px)" }}
-              animate={{ opacity: 1, y: 0, scale: 1, filter: "blur(0px)" }}
-              exit={{ opacity: 0, y: direction > 0 ? -26 : 26, scale: 0.985, filter: "blur(4px)" }}
-              transition={{ duration: 0.44, ease: [0.22, 1, 0.36, 1] }}
-              className="w-full max-w-[960px] flex justify-center"
+              custom={motionOrigin}
+              variants={stageVariants}
+              initial={hasMoved ? "initial" : false}
+              animate="animate"
+              exit="exit"
+              style={{ transformOrigin: "center center" }}
+              className="w-full max-w-[960px] flex justify-center pointer-events-auto will-change-transform"
             >
               <StageContent stepId={current.id} onNext={next} onJumpTo={goTo} />
             </motion.section>
@@ -337,7 +490,7 @@ export function AscentExperience() {
         </main>
 
         {/* Bottom Step Bar */}
-        <footer className="fixed bottom-0 left-0 right-0 z-20 h-[66px] px-5 sm:px-8 lg:px-12 flex items-center justify-between gap-4 border-t border-[var(--rule-alpine)] bg-[rgba(9,16,38,0.48)] backdrop-blur-sm">
+        <footer className="fixed bottom-0 left-0 right-0 z-20 h-[66px] px-5 sm:px-8 lg:px-12 flex items-center justify-between gap-4 border-t border-[var(--rule-alpine)] bg-[rgba(26,20,50,0.48)] backdrop-blur-sm">
           <button
             type="button"
             onClick={prev}

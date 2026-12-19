@@ -32,7 +32,7 @@ export function CopyEmailButton({ email }) {
       type="button"
       onClick={handleCopy}
       aria-live="polite"
-      className="inline-flex items-center gap-2 px-4 py-3 bg-[rgba(11,19,43,0.64)] backdrop-blur-md border border-[var(--rule-alpine-strong)] text-[var(--alpine-snow)] font-mono text-[11.5px] uppercase tracking-[0.12em] hover:border-[var(--alpine-snow)] transition-colors cursor-pointer"
+      className="inline-flex items-center gap-2 px-4 py-3 bg-[rgba(26,20,50,0.66)] backdrop-blur-md border border-[var(--rule-alpine-strong)] text-[var(--alpine-snow)] font-mono text-[11.5px] uppercase tracking-[0.12em] hover:border-[var(--alpine-snow)] transition-colors cursor-pointer"
     >
       {copied ? (
         <>
